@@ -4,12 +4,11 @@ Installable AI skills for building Jigx solutions.
 
 This repository contains two separate skills:
 
-- `jigx` - generic Jigx Core SDK app-building recipes.
-- `jigx-acumatica` - Acumatica-specific integration recipes for Jigx apps.
-
-The skills are intentionally split so generic Jigx guidance can remain reusable while
-Acumatica conventions, endpoint rules, sync behavior, and ERP-specific payload shapes
-stay isolated.
+- [jigx](skills/jigx/SKILL.md) covers SDK and YAML solutions, offline storage,
+  queue ownership, request construction, SQLite performance and device testing.
+- [jigx-acumatica](skills/jigx-acumatica/SKILL.md) adds ERP screen discovery,
+  endpoint selection, field mapping, session handling and workflow recovery.
+  Use both for an Acumatica app.
 
 ## Install
 
@@ -90,15 +89,15 @@ Project-local installs are written under the current repository:
 - Claude Code: `.claude/skills/`
 - Codex: `.agents/skills/`
 
-## Usage Guidance
+## Choosing a reference
 
-Use `jigx` for all generic Jigx app work: screens, forms, datasources, navigation,
-tabs, media, PDFs, local data, validation, generated YAML, and build/deploy workflows.
-
-Use `jigx-acumatica` together with `jigx` when the app integrates with Acumatica:
-REST/OData functions, `acuerp` tokens, `acumaticaURL` casing, lookup expands,
-local-first sync, command queue retry, file upload, PDF attachment, and service order
-submission patterns.
+| Question | Start with |
+| --- | --- |
+| What can trigger another write after reconnect? | [Offline sync](skills/jigx/references/offline-sync.md) |
+| How should a queued function build JSON? | [REST execution](skills/jigx/references/rest-execution.md) |
+| Why does a list time out or open empty offline? | [Datasources](skills/jigx/references/datasources.md) |
+| Which Acumatica details belong in a PUT? | [Detail writes](skills/jigx-acumatica/references/acumatica-writes.md) |
+| When should a mobile batch release a licensed session? | [Acumatica sync](skills/jigx-acumatica/references/acumatica-sync.md#session-release) |
 
 ## Verify generated solutions
 

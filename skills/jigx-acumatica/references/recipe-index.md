@@ -7,7 +7,9 @@
 | Feed a selector, find or prove a cascade, diagnose a rejected value, harden a write, handle time, duration, equipment, or workflow values | `acumatica-selectors-and-cascades.md` |
 | Declare a list read: inquiry, delta sync, row identity, on-demand or parent-driven parameters, the row cap | `acumatica-reads-and-sync-contract.md` |
 | Use contract REST, write detail lines, create a missing endpoint, attach a file to a record | `acumatica-endpoints-and-files.md` |
-| Build REST PUT/GET functions or payloads | `acumatica-rest.md` |
+| Configure contract REST, parameters, expands and field wrappers | `acumatica-rest.md` |
+| Construct detail arrays, save line notes, reconcile uncertain writes or guard actions | `acumatica-writes.md` |
+| Diagnose API sessions, logout frequency or licence errors | `acumatica-discovery.md` and `acumatica-sync.md` |
 | Implement local-first sync, offline batch create/update, queued writeback, dirty-aware refresh, `Remote` states, or retry failed calls | `acumatica-sync.md` |
 | Sync lookup/reference data, choose REST/OData, use `$expand` | `acumatica-lookups-expands.md` |
 | Upload files, attach PDFs, submit service orders | `acumatica-files-submit.md` |
@@ -15,18 +17,10 @@
 
 ## Generic Dependency
 
-Use the generic `jigx` skill for:
-
-- forms
-- datasources
-- tabs
-- navigation
-- media capture
-- PDF generation
-- local parent-child IDs
-- UI actions
-
-This skill only adds Acumatica-specific integration rules.
+Use the generic `jigx` skill for UI and local state. For queued work use its
+`offline-sync.md` for dispatch, `rest-execution.md` for the provider contract
+and `runtime-verification.md` for device tests. For SQLite tuning or startup
+hydration use `datasources.md`.
 
 Use `jigx-acumatica-kb` to query the screen knowledge base. `acumatica-screen-logic.md`
 explains what its answer means and how far to trust it; it does not repeat how to call it.
@@ -40,7 +34,7 @@ tables, queue rows, refresh actions, or REST functions.
 
 ## Case-Sensitive Config
 
-Use these exact fields everywhere:
+For the standard configuration use these exact fields. Preserve an existing solution's parameter contract when it differs.
 
 - REST base URL: `acumaticaURL`
 - OData base URL: `acumaticaOdataURL`

@@ -88,22 +88,27 @@ for agent/server-side probing, configuration, or bridge code.
 
 ## Session And Licence Discipline
 
-Every call sequence must end with a logout. An open session holds one of the
-instance's concurrent API-user licences until it times out, and a customer instance
-can be locked out entirely.
+First identify the channel, OAuth scopes and session behavior on the target
+instance. Inspect session counts and lifetime around a real batch. Do not log
+cookies, credentials or bearer values. Distinguish expiry of an authentication
+token from exhaustion of concurrent API sessions.
 
-- Wrap login, work, and logout so the logout runs on failure too.
-- Batch a multi-screen operation into one session: one login, many calls, one logout.
-- Never hold a session across user think-time or between separate steps.
-- A per-user OAuth bearer with the plain `api` scope runs SOAP and OData stateless,
-  with no login or logout and no licence burn. Prefer it when the solution has one.
-- When the instance reports `API Login Limit`, `CheckApiUsersLimits`, or
-  `LicensePolicy`, the sessions are exhausted. Treat it as transient: wait and retry.
+- For explicit login, preserve the session cookies across the batch and release
+  it on success and failure. Do not hold sessions across user think-time.
+- With bearer authentication, do not add a second login flow. Where contract
+  REST also creates a licensed session, check cookie continuity across calls.
+  Verify that the configured logout releases that session and that a later
+  authorized call works. Do not assume this behavior across scopes or tenants.
+- A confirmed stateless inquiry read or local edit needs no session cleanup.
+  A status code such as 406 alone does not establish a licence failure. Inspect
+  nested errors, redirects and the instance's session monitor. Back off on
+  confirmed capacity limits instead of starting more logins.
+- For queued mobile work follow [Session release](acumatica-sync.md#session-release).
 
 ## Reading Acumatica Errors
 
 Acumatica faults arrive as SOAP stack traces or nested REST error bodies. Translate
-them before showing anything to a user, and keep the raw text in logs only.
+them before showing anything to a user, and retain only sanitized diagnostics.
 
 | Raw shape | Meaning | Say |
 | --- | --- | --- |
@@ -113,8 +118,8 @@ them before showing anything to a user, and keep the raw text in logs only.
 | `An error occurred during processing of the field X value V <sentence>` | Field-level rule | `X: <sentence>` so the user knows where |
 | `'X' cannot be empty` | Required field | `X is required` |
 | `Inserting 'Entity' record raised at least one error. Please review the errors.` alone | Rejected with no field detail | Check its required fields and business rules in Acumatica |
-| `timed out`, `504` | Slow instance | Try again in a moment |
-| `401`, `session expired` | Session gone | Retry; sign in fresh on each request |
+| `timed out`, `504` | Outcome may be unknown | Retry a safe read with backoff. For a write, check for prior acceptance before replay. |
+| `401`, `session expired` | Authentication or session rejected | Use the configured token refresh or session recovery flow. Prompt for sign-in only if required. |
 | `403`, `not authorized`, `permission` | The API user lacks screen rights | Ask an administrator to check access |
 
 REST error bodies nest field failures under `error` keys per field, including inside

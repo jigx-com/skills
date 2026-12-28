@@ -1,14 +1,21 @@
 # Acumatica Files, PDFs, And Submit
 
+## Select the upload owner
+
+The queue below describes direct contract REST uploads. If the project already
+uses Jigx Dynamic Files and a server-side relay, follow the generic
+`media-pdf-javascript.md` guidance. Do not add a parallel REST upload. Verify
+the relay's receipt against the intended Acumatica record and file version.
+
 ## File Upload URL
 
 Acumatica file uploads usually use a `files/...` endpoint, not the entity endpoint.
 The URL includes the entity screen path and the remote parent record ID or NoteID.
 
-Example service order pattern:
+Example for an absolute endpoint base without a trailing slash:
 
 ```text
-https://{acumaticaURL}files/PX.Objects.FS.ServiceOrderEntry/ServiceOrderRecords/{recordId}/{filename}
+{acumaticaURL}/files/PX.Objects.FS.ServiceOrderEntry/ServiceOrderRecords/{recordId}/{filename}
 ```
 
 Confirm the path from:
@@ -44,14 +51,13 @@ Files require the remote parent ID. For locally created parents:
 
 1. save parent locally with temporary ID
 2. sync/create parent in Acumatica
-3. replace the temporary ID in local file rows with the remote Acumatica ID/NoteID
+3. resolve the remote ID or NoteID for the file row while preserving its local parent link
 4. release file queue rows that were waiting for the parent
 5. map over file rows and upload one by one
 
-There is no batch media upload pattern. Use `executeEntities` map behavior to upload
-files one at a time.
-
-For offline-capable apps, use a file queue:
+For direct, single-file PUTs confirm the runtime's concurrency and ordering.
+Mapping rows does not itself prove serial execution. Reuse the existing file
+queue when present. Map its states to the following examples.
 
 - `notStarted` for uploadable files
 - `waitingParent` or `parentTmpId` while the parent or child still has a local ID
@@ -59,10 +65,10 @@ For offline-capable apps, use a file queue:
 - `failed` for user-visible retry
 - `succeeded` when the upload is confirmed
 
-Drain data operations before file uploads. Parent create/update responses should update
-file queue parent IDs before the file queue starts. Recovery should inspect runtime
-sync status before retrying an `uploading` file; if the runtime status shows success,
-mark the file row succeeded instead of uploading again.
+Release only files whose required parent and child keys are confirmed.
+Match the upload to the correct operation, parent, file and attempt before
+adopting a success receipt. A generic successful sync or reused filename is
+insufficient. Preserve the local file when the outcome is unknown.
 
 ## PDF Attachment
 
@@ -72,7 +78,7 @@ When attaching generated PDFs:
 - regenerate if missing or stale
 - save the new local PDF path
 - upload after the service order exists remotely
-- retry failed upload commands through the command queue
+- retry through the existing upload owner after checking for prior delivery
 
 Do not treat a PDF path saved on another device as valid.
 
