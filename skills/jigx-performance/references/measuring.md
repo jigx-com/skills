@@ -1,6 +1,11 @@
 # Measuring
 
-Measure before changing anything. Query plans and equivalence diffs here were run on host `sqlite3`; millisecond timings are indicative of relative cost, not device figures. Two numbers are device measurements: the 8 s `Timeout for first snapshot` threshold and the ~6.6 s datasource invalidation. A fast dev device with a tenth of the data will not reproduce a user's timeout.
+Measure before changing anything. Host SQLite timings show relative query
+cost. Label device observations separately. In builds with an eight-second
+first-snapshot timer, a warning means the first callback missed that deadline.
+Compare listener counts and queue wait with SQL duration. Check whether a
+fallback read started and whether the user could still interact. Reproduce
+with a similar device, data volume and sync workload.
 
 Use `scripts/profile-query.py` to get counts, bytes, the plan and timings from an exported database in one run.
 

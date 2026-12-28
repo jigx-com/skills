@@ -2,7 +2,7 @@
 
 Installable AI skills for building Jigx solutions.
 
-This repository contains three separate skills:
+The main install includes the following skills.
 
 - `jigx` - generic Jigx Core SDK app-building recipes.
 - `jigx-acumatica` - Acumatica-specific integration recipes for Jigx apps.
@@ -126,17 +126,16 @@ project) and type one of these:
 
 | Type | What happens | Needs |
 | --- | --- | --- |
-| `/jigx-performance audit` | **Code check**: what is wrong, where and the fix, by priority, in seconds; then it stops | Node 18+ (and Ruby for YAML) |
+| `/jigx-performance audit` | **Code check**: what is wrong, where and the fix, by priority, in seconds; then it stops | Node 18+, Python 3 and Ruby for YAML |
 | `/jigx-performance` | **Review**: the code check, then: **time it and fix it** (sync, queries, actions and screens timed in the iOS Simulator and on Android, fixes you approve, timed again and compared), **fix the high findings now**, or **stop** | for timing, a simulator or emulator; Claude helps set it up |
 
-Nothing is written into your repo, and fixes go on a new branch only after you approve
-them.
+Keep reports outside the solution. Agree on a branch, worktree or test copy before applying fixes.
 
 Before a PR into the solution's main branch, check the branch adds no new high
 findings (run it from anywhere in the solution repo):
 
 ```sh
-node ~/.claude/skills/jigx-performance/scripts/pr-check.mjs --base origin/main --report perf-check.md
+node ~/.claude/skills/jigx-performance/scripts/pr-check.mjs --base origin/main --report ../perf-check.md
 ```
 
 [`skills/jigx-performance/USAGE.md`](skills/jigx-performance/USAGE.md) has the rest:

@@ -5,11 +5,10 @@ description: Use when a Jigx screen, list or sync is slow, stalls or logs "Timeo
 
 # Jigx Performance
 
-Jigx apps are local-first: screens read from an on-device SQLite database, and a query
-over 8 seconds logs `Timeout for first snapshot` and stalls the screen. This skill covers
-the read path and how much the sync brings onto the device. Use it with the `jigx` skill
-(sync order, delta and writes: `sync-orchestration.md`, `writes-and-duplicates.md`), and
-with `jigx-acumatica` when the data comes from Acumatica.
+A `Timeout for first snapshot` warning measures the wait for the first callback.
+Investigate scheduling, contention, query execution and rendering separately
+before attributing a stall to SQL. Check the fallback in the installed runtime.
+Use `jigx` for sync order, delta and writes, and `jigx-acumatica` for ERP contracts.
 
 There are three ways in. Pick one from the request:
 
@@ -58,9 +57,9 @@ user-facing guide: every audit rule with its priority, and every script's flags.
 
 ## Code check
 
-Needs only Node 18+ (and Ruby for YAML). Do not mention devices or setup.
+Needs Node 18+, Python 3 and Ruby for YAML. Do not mention devices or setup.
 
-1. Run `scripts/preflight.py --code-only <folder>` and show its lines: the solution, the
+1. Run `python3 scripts/preflight.py --code-only <folder>` and show its lines: the solution, the
    **branch and commit** that will be audited, and anything missing. Do not ask which
    branch; say "to audit another branch, check it out and run it again".
 2. Run the audit:
@@ -149,8 +148,9 @@ Follow `references/customer-review.md` for the details of each step.
 ## While building
 
 1. Before writing a list or search datasource, read `references/query-shape-and-lists.md`.
-2. For every filtered predicate on a table that can grow, ship a matching expression
-   index per `references/indexes-and-execute-sql.md`.
+2. For frequent filters on growing tables, compare plans and timings with
+   realistic bindings before adding an index. Check existing coverage and
+   measure build and write overhead per `references/indexes-and-execute-sql.md`.
 3. Resolve datasource views once in `expressions:`, not per list-item row. Cast numeric
    SQL columns that feed `when:` guards.
 4. Before publishing, run `check-performance.mjs` and `check-plans.py` with the `jigx`

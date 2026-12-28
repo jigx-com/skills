@@ -25,8 +25,8 @@ one section at a time. Sections A–E are in this skill; F–H are in the `jigx`
 | C | Lists and rendering | capped and pinned search lists, `jig.list` with unique `id` (DS-02, CO-02), no `instanceId` (CO-04), no custom list items (CO-01), fixed height (CO-03), datasource reads resolved once per screen, `[ ]` fence, `$string()` ids | `query-shape-and-lists.md` | `check-performance.mjs` |
 | D | State and expressions | no solution state (ST-01, ST-02), derived flags, shared expressions (EX-01, EX-02), `$count` in `when`, numeric casts for guards, null-safe expressions | `state-and-screens.md`, `query-shape-and-lists.md` | `check-performance.mjs` (traps); review |
 | E | Screens and start-up | unused datasources (DS-01), watched tables only, jig size (JG-01), light `onLoad`, no lazy loading, fix order | `state-and-screens.md` | review; `track-load.py` for start-up |
-| F | Sync | context gate, sync tiers and waves, delta, interval refresh, online guard, idempotent init, no 404 endpoints, hard reset | `jigx` `sync-orchestration.md` | `track-load.py` waterfall; production logs |
-| G | Writes and duplicates | one id per record, idempotency key, queue claims, lookup before create, retry by status, double tap, runtime replay, stable read ids | `jigx` `writes-and-duplicates.md` | `jigx` `check-runtime.mjs`; test matrix |
+| F | Sync | context gate, sync tiers and waves, delta, interval refresh, online guard, idempotent init, no 404 endpoints, scoped recovery | `jigx` `sync-orchestration.md` | `track-load.py` waterfall; production logs |
+| G | Writes and duplicates | one id per record, idempotency key, queue claims, uncertain-write reconciliation, retry by evidence, double tap, runtime replay, stable read ids | `jigx` `writes-and-duplicates.md` | `jigx` `check-runtime.mjs`; test matrix |
 | H | Security and logs | credentials in settings, production log audit, app version spread, SDK builder gaps, error blocks (FN-01) | `jigx` `app-architecture.md`, `runtime-verification.md` | log audit |
 
 Report findings grouped by section, fix one section at a time, and re-run the section's
@@ -35,7 +35,7 @@ checks and a before/after timing (`run-and-track.md`) before moving on.
 ## Core Principles
 
 - Measure first, on realistic data, and attribute cost before changing anything.
-- Prefer an index to a rewrite. An index cannot change a result set.
+- Measure index costs and verify ordering, especially with tied values and limits.
 - Cap what a list can return and resolve datasource views once, not per row.
 - DDL fails silently. Verify indexes by name and expression in `sqlite_master`.
 - Label every timing with the machine it ran on, and say what was not reproduced.

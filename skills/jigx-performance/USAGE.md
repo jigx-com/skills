@@ -5,7 +5,7 @@ project) and type one of these:
 
 | Type | What happens | Needs |
 | --- | --- | --- |
-| `/jigx-performance audit` | **Code check**: the findings in seconds, then it stops | Node 18+ (and Ruby for YAML) |
+| `/jigx-performance audit` | **Code check**: the findings in seconds, then it stops | Node 18+, Python 3 and Ruby for YAML |
 | `/jigx-performance` | **Review**: shows the branch and devices, audits, then asks: time it and fix it, fix the high findings, or stop | for timing, a simulator or emulator; Claude helps set it up |
 | a question ("why is this screen slow?") | the skill loads on its own and answers with the relevant checks | - |
 
@@ -36,9 +36,9 @@ Start with the code check; it needs nothing else installed.
    - **Fix the high findings now**, without timing
    - **Stop here**
 
-Shortcuts: `/jigx-performance review` goes straight to "time it and fix it";
+Shortcuts: `/jigx-performance review` starts a review with a code check before optional timing;
 `/jigx-performance audit` (or "just check the code") is a **code check only**: no
-simulator, emulator or setup, only Node (and Ruby for YAML folders). It shows the branch
+simulator, emulator or setup, only Node, Python 3 and Ruby for YAML folders. It shows the branch
 it audits, lists the findings in seconds and stops; you can still ask for the fixes or
 the timing afterwards. Nothing in your solution changes until you
 approve it, approved fixes go on a new branch (never the one you have checked out; in
@@ -49,7 +49,7 @@ nothing is ever published to or timed against production.
 
 | To | You need |
 | --- | --- |
-| Audit | Node 18+; Ruby for YAML folders (macOS ships it) |
+| Audit | Node 18+, Python 3 and Ruby for YAML folders |
 | Time queries and actions | Node 22.5+ and a test user signed in and synced in the iOS Simulator |
 | Time screens | Maestro and Java 17+ (`brew install mobile-dev-inc/tap/maestro`, or `curl -Ls https://get.maestro.mobile.dev \| bash` when the script is allowed). An installed Java 17 is used for Maestro even when another Java is active; your shell profile is not changed |
 | Time on Android | Android SDK platform-tools (`adb`) and an emulator or a phone with USB debugging; for sync timing a **Google APIs** emulator image (not Google Play), which allows `adb root` |
@@ -86,7 +86,7 @@ every PR, however it was opened, and puts the report in the run's summary:
 compared with main`):
 
 ```sh
-node $PERF/pr-check.mjs --base origin/main --report perf-check.md
+node $PERF/pr-check.mjs --base origin/main --report ../perf-check.md
 ```
 
 `$PERF` is the skill's `scripts` folder, e.g. `~/.claude/skills/jigx-performance/scripts`.

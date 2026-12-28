@@ -4,8 +4,8 @@ Prefer an index to a rewrite, and ship it so a failure cannot go unnoticed. `scr
 
 ## Indexes
 
-- **Prefer an index to a rewrite.** An index cannot change a result set, so equivalence is structural
-  rather than tested. Expression indexes took our worst query from 17 ms to 4 ms with no query change
+- **Measure an index before rewriting the query.** Verify results and ordering,
+  especially for `LIMIT` queries with ties. Include a stable tie-breaker. Expression indexes took our worst query from 17 ms to 4 ms with no query change
   at all, for 82 KB of index and +0.29 ms per row written.
 - **Match the predicate text exactly.** SQLite uses an expression index only when the indexed
   expression matches the query's. The table alias does not matter (`q.data` and `data` resolve to the
