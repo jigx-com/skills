@@ -28,7 +28,7 @@ Use this index to load the smallest reference needed for the task.
 - Use explicit actions for generated artifacts such as PDFs and remote submissions.
 - After changing a recipe-sensitive pattern, inspect generated YAML.
 - Shape data in SQL, list with `jig.list`, and keep each screen and startup light.
-- Never retry an uncertain create automatically; look it up by its key first.
+- Reconcile uncertain writes or use the endpoint’s documented idempotent replay contract.
 
 ## Skill Boundary
 

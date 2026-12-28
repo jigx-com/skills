@@ -26,9 +26,9 @@ needed for the task.
    `references/runtime-verification.md` before implementation. Run its generated
    checker before publishing and verify the affected target-app journey. Compilation
    alone does not establish working behavior.
-8. For slow screens, lists, queries or start-up, use the `jigx-performance` skill. For
-   start-up or sync work, read `references/sync-orchestration.md`. For any create or update sent to a server, read
-   `references/writes-and-duplicates.md`.
+8. For inbound sync, read `references/sync-orchestration.md`. For duplicate
+   prevention or remote writes, read `references/writes-and-duplicates.md`.
+   For measured performance work, use `jigx-performance` when installed.
 
 ## Reference Map
 
@@ -47,9 +47,9 @@ needed for the task.
 - `references/runtime-verification.md` - generated checks, device journeys, debug
   evidence, production log audit and verification claims.
 - `references/sync-orchestration.md` - context gate, sync tiers, delta and interval
-  refresh, idempotent initialisation, 404 endpoints, hard reset.
+  refresh, idempotent initialisation, 404 endpoints, scoped recovery.
 - `references/writes-and-duplicates.md` - stable ids, idempotency keys, queue claims,
-  retry policy by status, double-tap guards, runtime replay, stable read ids.
+  retry policy by outcome, double-tap guards, runtime replay, stable read ids.
 
 ## Guardrails
 
@@ -62,8 +62,8 @@ needed for the task.
 - Do not use jig state as a substitute for stable screen inputs when saving parent or
   child records.
 - Do not assume generated YAML matches intent. Inspect it when behavior is unclear.
-- Do not retry a create or update automatically on 5xx or no response unless the
-  endpoint is idempotent by key. Keep `retry:` on 429 only.
+- Give retries one owner. Retry only a proven rejection or a replay-safe operation.
+  Reconcile a possible commit before sending another create. A 202 is pending.
 - Do not generate a record id inside a save or submit action, or from `$random()` in an
   `initialValue`.
 - Do not bind a `jig.list` to a datasource without a unique `id`, or a long data list to

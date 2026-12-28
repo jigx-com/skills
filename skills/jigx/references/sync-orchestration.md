@@ -7,14 +7,14 @@ and retries are in `writes-and-duplicates.md`.
 
 ## Gate on required context first
 
-Before any data operation, validate the identifiers every later call filters on (user,
-employee number, branch, territory):
+Resolve identity first. Before a scoped read, validate every filter it requires, such as user, employee number, branch or territory.
 
 ```yaml
 expressions:
   initialized: |
     =$count(@ctx.datasources.loggedinuser) > 0
-    and $length($trim(@ctx.datasources.loggedinuser.employeeID)) > 0
+    and ($type(@ctx.datasources.loggedinuser.employeeID) = "string"
+      ? $length($trim(@ctx.datasources.loggedinuser.employeeID)) > 0 : false)
 ```
 
 When the gate fails, stop and show a clear message ("Your user has no employee number").
@@ -33,11 +33,10 @@ whole sync, contends for the device, and invites users to press refresh mid-run.
 | Background | reference data and feature data, one group per feature | after the first screen is usable |
 | On demand | a feature's own data | when that feature opens |
 
-Within a stage, run steps in dependency order and gate each on no earlier failure:
-
-```yaml
-when: =$count(@ctx.datasources.sync-status[state='failed']) = 0
-```
+Include bounded data required on the first offline visit even if that screen
+has never opened. Advertise readiness only after those rows are available.
+Wait for the actual prerequisites of each group. A failure in an unrelated
+optional group should leave independent work eligible.
 
 Use feature flags from configuration to include or skip feature groups, so a customer who
 does not use a feature does not download it.
@@ -58,38 +57,32 @@ simulator: first sync 39 s to 32 s on the same data. Before doing it:
   steps a scope tracks. If it runs inside one group, the other group's first step can start
   before its scope exists, is never marked synced, and the scope stays `syncing` for good.
   Put the scope starts in their own action and run it first.
-- **One logout after the join.** An integration that ends its API session at the end of
-  each group would have the faster group log out under the slower one. Skip the per-group
-  logout when orchestrated (an action parameter) and log out once after both.
-- **Keep the old path working.** Screens that call one group on its own (a manual resync)
-  should still start their scope and log out as before; gate the skipped steps on the
-  parameter, not by deleting them.
+- **Share session cleanup only for a shared session.** Release a licensed
+  session after all its requests finish, including failed and deferred work.
+  Enqueuing a command does not finish its request. Standalone groups still
+  release their own session. Local edits and stateless reads need no logout.
 - **Check the server's limit.** Two groups mean two concurrent requests per user; confirm
   the backend allows it before going wider.
 - **Compare row counts for every table** before and after (`run-and-track.md` in
   `jigx-performance`), not only the tables you watch.
 
-## Delta, not full pulls
+## Incremental refresh
 
-Pull mutable entities by modified date, keyed on the newest value stored locally:
+Use a server cursor or reliable modified field when available. Persist the
+last completed checkpoint per account, source, address and filter. Freeze
+the window while paging. Advance only when every page is applied or durably
+deferred with its server version. A failed page must remain eligible.
+Never infer completion from the largest timestamp in a mixed local cache.
+Handle ties with stable pagination or a small overlap and idempotent merge.
 
-```sql
-SELECT json_extract(data, '$.LastModifiedDateTime') AS LastModifiedDateTime
-FROM [records]
-ORDER BY LastModifiedDateTime DESC
-LIMIT 1
-```
-
-Fall back to an early date on the first sync, or to a bounded window (the current month)
-for heavy entities such as files. A pure delta misses records removed from the user's
-scope; use a fixed recent window for those and reconcile deletions. Ask the backend owner
-for created and last-modified fields early: changed-records sync depends on them and they
-are a backend change, not an app change.
+Where delta is unavailable, bound the first and subsequent reads to the
+product's scope. Reconcile removals separately. Absence from a partial
+response never authorizes deletion of local edits or pending files.
 
 Page large child sets with a continuation function in small batches (about 30) instead of
 one large request; it avoids URL length limits and keeps requests short on slow networks.
 
-## Refresh on an interval, not a timer
+## Optional interval refresh on focus
 
 Store the last run per refresh action and compare on focus:
 
@@ -102,7 +95,7 @@ SELECT CASE
 FROM [refreshRuns] WHERE id = @actionId
 ```
 
-Run the refresh from `onFocus` only when `shouldRefresh = 1`, the device is online and no
+When focus refresh is part of the product, run a bounded check on `onFocus` only when `shouldRefresh = 1`, the device is online and no
 earlier refresh error is unresolved; write `LastRunDateTime` with an upsert on success.
 
 **Write the guard's value before anything that fires the guarded `onFocus`.** Steps in an
@@ -112,20 +105,21 @@ sync time lets the home screen see no timestamp and sync everything a second tim
 the timestamp (or the "synced" flag) first, then navigate. The audit cannot see this order;
 a timed run shows it as a scope that starts twice (`track-load.py` warns, and
 `sync_busy_s` doubles while time to ready does not move).
-Make the interval configurable. Server push (`onTableChanged`) complements this; the
-interval catches what push missed while offline.
+Make the interval configurable. A local `onTableChanged` event can also follow a local write.
+Trace what triggered it before treating it as a server notification.
 
 ## Online guard
 
-Wrap every sync action and remote read in `when: =@ctx.system.isOnline`. Offline, the app
-keeps working from local tables.
+Check connectivity before dispatching an online-only read. Keep local saves,
+queue admission and offline recovery available. Handle a disconnect after
+the guard and leave skipped work eligible.
 
 ## Track progress with sync scopes
 
 `action.start-sync-scope` records each `instanceId` with state `not started`, `syncing`,
 `synced` or `failed` and its failure details. Drive progress, "in progress" and error
 banners from datasources over that state rather than from solution-state flags. Report
-the failing child entity, its URL and status, not just a parent summary.
+the failing child entity, sanitized route and status. Omit headers and query values.
 
 ## Run once at a time
 
@@ -153,20 +147,21 @@ Do not keep an endpoint that returns 404 in the general sync and never retry a 4
 remove it, or move it to on-demand. Verify against the deployed API before calling it
 missing.
 
-## Escape hatch
+## Recover an incomplete sync
 
-Provide a hard reset that clears the sync-scope state and re-runs a full sync without delta
-filters, for when delta state is corrupted. Keep it behind a confirmation.
+If a checkpoint becomes unusable, support a confirmed, scoped refresh.
+Preserve drafts, commands, attachments and uncertain receipts. Never clear
+runtime queue tables or manufacture a successful checkpoint to unblock reads.
 
 ## Checklist
 
-- [ ] Context gate before any sync; clear message when it fails.
+- [ ] Validate required context for scoped reads. Explain missing values.
 - [ ] Essential, background and on-demand tiers; feature groups isolated.
 - [ ] Independent groups in parallel, dependencies traced through called actions, scopes
-      started before either group, one logout after the join.
-- [ ] Every step gated on no earlier failure and on `isOnline`.
-- [ ] Delta by modified date for every mutable entity; bounded first window for heavy ones.
-- [ ] Interval refresh on focus from a stored last-run time, no timers.
+      started before either group, licensed sessions released after actual use.
+- [ ] Respect actual dependencies. Keep local work available offline.
+- [ ] Completed checkpoint per scope or a bounded refresh when delta is unavailable.
+- [ ] If used, gate interval reads on focus with the last successful refresh time.
 - [ ] Idempotent initialisation; run-once guard; refresh disabled while running.
 - [ ] No 404 endpoints in the general sync; failures name the child entity.
-- [ ] Hard reset path.
+- [ ] Recovery preserves unsent work.

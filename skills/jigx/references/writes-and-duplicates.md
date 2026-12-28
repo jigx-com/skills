@@ -1,64 +1,41 @@
 # Writes, Retries And Duplicate Prevention
 
-A duplicate record is almost always one of four things: the same user action ran twice
-(double tap, two entry points), the same request was sent twice (an automatic retry after
-the server already did it), the same record got two identities (an id made per tap, or a
-hash id that changes), or the runtime replayed a request after the app was killed. These
-rules close all four. Queue structure and local-first saves are in
-`forms-state-navigation.md`; ERP-specific queues are in the integration skill.
+Trace duplicate taps, overlapping dispatchers, unstable IDs and replay after a
+lost response. Follow the app's existing submission policy. Use the Jigx
+offline sync reference for dispatch ordering and revision acknowledgment
+when available. Integration references define the endpoint's success evidence.
 
-## Rules
+## Identity and dispatch
 
-- **One id per business record, created once** where the flow opens, and passed down as
-  an input. An id generated inside a save, submit or queue action is new on every run.
-  Derived rows use a deterministic id from the parent (`"line-" & $string(parentId) & "-" & n`),
-  never `$uuid()`.
-- **Never derive a key from `$random()` in an `initialValue`.** The field can re-evaluate
-  on re-render or return, and the same cart is sent under a second reference.
-- **The same id is the local row id, the queue row key and the server's idempotency key.**
-  Generate it in the form the server stores it (case, separators) and compare in that form;
-  a server that uppercases the key silently breaks a case-sensitive check.
-- **Upsert local rows** (`ON CONFLICT(id) DO UPDATE`, `INSERT OR REPLACE`) so a repeat
-  updates the same row.
-- **Claim one queue row at a time** with a token, moving `notStarted` to `sending` in one
-  `UPDATE … WHERE status = 'notStarted'`, and send only when that update changed a row.
-  Rows still `sending` at app start are `unknown`.
-- **Look the record up by its key before a create or a resend.** Create only when a
-  successful lookup found nothing; a failed lookup is `unknown`, not missing. Treat a
-  "not found" as fresh for a short window only.
-- **Screens write local rows; one dispatcher sends.** User-facing screens do not call
-  outbound writes directly in offline-capable flows.
-- **A server absence never deletes local work** that is dirty, pending, failed, temporary
-  or in flight.
+- Generate a stable local record ID once. Keep it across edits and reopen.
+  Give each child a persistent ID independent of display order. Avoid generating
+  a fresh ID on every tap or re-evaluation of `initialValue`.
+- Store a server-assigned key separately. One record can have several operations.
+  Where the server supports idempotency, reuse its key for the same operation
+  and payload across retries. Use a fresh key for the next distinct operation.
+- Commit local edits first. Reuse the existing dispatcher. Claim only eligible
+  work with a conditional transition and send only when that claim succeeds.
+  On restart, check retained runtime work before reclaiming a stale attempt.
+- Protect dirty, pending, failed, temporary and in-flight work on refresh.
 
-## Retry policy for any function that creates or changes data
+## Retry policy for writes
 
-| Outcome | Meaning | Do |
-| --- | --- | --- |
-| 2xx | done | mark sent, store the server id |
-| 429 | refused before processing | retry the same row after a pause |
-| 400, 404, 422 | request is wrong | failed; show the user; retry after correction |
-| 401 | not signed in | hold until a fresh sign-in, then rearm the same row |
-| 500, 502, 503, 504, timeout, no response | **uncertain**, the server may have committed | `unknown`; look up by key; resend only if missing |
-| unrecognised | | quarantine for a person; never guess |
+Classify the actual endpoint result. Keep one retry owner and preserve the
+attempt and its sent revision. Never clear newer edits when an older reply arrives.
 
-In a write function's `error:` block keep `retry:` only on 429. Remove it from 5xx and
-no-response entries and notify the user instead:
+| Evidence | Action |
+| --- | --- |
+| Final success confirmed for this operation | Persist the receipt and remote keys. Release only satisfied dependencies. |
+| 202 or pending business action | Persist the operation handle. Use the endpoint's bounded completion protocol and resume after restart. |
+| Proven rejection before processing, including a documented 429 | Honor Retry-After when present. Use bounded backoff with the existing owner. |
+| Validation, authorization or version conflict | Preserve work. Repair the input, session or version before continuing. |
+| Timeout, 5xx, disconnect or ambiguous acknowledgment | Treat as uncertain. Reconcile the original operation by stable evidence or use documented idempotent replay. A failed lookup or missing row alone cannot prove the write failed. |
+| Still inconclusive | Keep the draft and dependent work blocked for review. |
 
-```yaml
-error:
-  - when: =@ctx.response.status = 429
-    retry: { delay: 5000, maxRetries: 3 }
-  - when: =@ctx.response.status >= 500 or @ctx.response.status < 200   # 5xx or no response
-    title: Not confirmed
-    description: We could not confirm this was saved. It will be checked before it is sent again.
-    notification: true
-```
-
-Retrying on 5xx is safe only when the endpoint is idempotent by key (a repeated key returns
-the first result). Retries start from an explicit action and reuse the same row and
-identity; no timer-based retries. In one audit, 20 of 49 write functions retried on 500 or
-504, including the order header and its lines.
+Avoid an extra lookup before every healthy create. Use a preflight when the
+contract requires one or recovery needs evidence. Never layer an application
+retry on top of a live provider retry. Manual flows require submission.
+Reconnect can resume previously authorized work.
 
 ## Double tap and concurrent runs
 
@@ -69,11 +46,10 @@ identity; no timer-based retries. In one audit, 20 of 49 write functions retried
 
 ## The runtime replay problem
 
-The runtime replays a REST command that was `processing` when the app was force-killed.
-If the server had committed it, the replay creates a second record, and the solution cannot
-tell. Leave a persisted `processing` command to the runtime; never turn it into a new
-invocation. The protection has to be server-side: an idempotency key honoured across
-replay, or a lookup before create.
+Check how the supported build handles a persisted `processing` command after
+termination. If the runtime owns replay, avoid a second invocation. Where
+a server could commit twice, use a server-enforced key or reconcile before
+replaying. A client check alone cannot prevent simultaneous creates.
 
 ## Read side: stable ids
 
@@ -109,7 +85,7 @@ FROM [orders] GROUP BY ref HAVING n > 1
 
 Report them. Removing them is the record owner's decision.
 
-## Test matrix: the server must end with exactly one record
+## Test matrix for one remote record per intended create
 
 | Test | How |
 | --- | --- |
@@ -118,5 +94,5 @@ Report them. Removing them is the record owner's decision.
 | Kill during send | force-quit after the server commits, relaunch, retry three times |
 | Offline then online | submit offline, reconnect, drain, drain again |
 | Two entry points | start the app and press refresh together |
-| Lookup fails | block the lookup; the row stays `unknown` and is not created |
+| Reconciliation fails | block the lookup after a lost reply. The row stays unconfirmed and no new create is sent |
 | Same data twice | two genuinely different records with equal details both exist |
