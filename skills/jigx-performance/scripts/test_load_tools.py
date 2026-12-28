@@ -696,8 +696,8 @@ class EndToEndRerunTest(unittest.TestCase):
         value = json.dumps({"instances": json.dumps({"other-id": {"state": {"x": 1}}, self.SOL.upper(): {"state": state}}),
                             "_persist": json.dumps({"version": 1})})
         if in_file:
-            import hashlib
-            with open(os.path.join(store, hashlib.md5(b"persist:solution").hexdigest()), "w") as f:
+            # iOS AsyncStorage filename for "persist:solution", independent of the reader.
+            with open(os.path.join(store, "b2c3eeb6a1152d200e97328b9c863b09"), "w") as f:
                 f.write(value)
         with open(os.path.join(store, "manifest.json"), "w") as f:
             json.dump({"persist:solution": None if in_file else value, "jigx-icon--add": "<svg/>"}, f)
@@ -990,6 +990,13 @@ class RetestTest(unittest.TestCase):
         value = json.dumps({"version": 1, "solutions": {"other": {"x": 1}, sol: {"active-project": 4711, "initialSyncComplete": True}}})
         with open(os.path.join(store, "manifest.json"), "w") as f:
             json.dump({"jigx.solution-state": value, "persist:solution": json.dumps({"_persist": "{}"})}, f)
+        self.assertEqual(tl.solution_state(db), {"active-project": 4711, "initialSyncComplete": True})
+
+        # Large values use the iOS AsyncStorage filename for "jigx.solution-state".
+        with open(os.path.join(store, "5e7d5fa06e14efb5f07914dd368b750b"), "w") as f:
+            f.write(value)
+        with open(os.path.join(store, "manifest.json"), "w") as f:
+            json.dump({"jigx.solution-state": None}, f)
         self.assertEqual(tl.solution_state(db), {"active-project": 4711, "initialSyncComplete": True})
 
     def test_a_repeat_sync_is_named_with_the_screen_event_that_starts_it(self):

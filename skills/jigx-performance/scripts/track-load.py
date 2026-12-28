@@ -308,7 +308,9 @@ def solution_state(db, full=False):
             def stored_value(key):
                 raw = stored.get(key)
                 if raw is None and key in stored:  # a large value lives in its own file
-                    with open(os.path.join(os.path.dirname(manifest), hashlib.md5(key.encode()).hexdigest()), encoding="utf-8") as f:
+                    # Match iOS AsyncStorage's _filePathForKey (RCTMD5Hash) for filename lookup only.
+                    filename = hashlib.md5(key.encode("utf-8"), usedforsecurity=False).hexdigest()
+                    with open(os.path.join(os.path.dirname(manifest), filename), encoding="utf-8") as f:
                         raw = f.read()
                 return unpack(raw or "{}")
 
