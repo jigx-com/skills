@@ -6,6 +6,10 @@ screen that has too many buttons.
 
 ## 1. The rule
 
+The generic Jigx skill describes which actions the runtime can render.
+For new layouts, apply the following UX defaults to each visible state.
+Respect a documented customer exception and test its discoverability.
+
 - **At most two buttons at any moment:** one main action (`style.isPrimary`) and one
   secondary action. One button is often better.
 - **No three-dots menu.** When a group has more actions than `numberOfVisibleActions`,

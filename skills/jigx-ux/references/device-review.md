@@ -14,7 +14,7 @@ flows and take a screenshot of each screen.
   swipes, typing and the list of on-screen elements. `scripts/sim.sh` wraps both.
 - The solution must already be published and the user signed in. The agent can't sign
   in for them.
-- The Jigx app's bundle ID is `com.jigx.frontline`.
+- For Frontline use `com.jigx.frontline`. For another brand, confirm its bundle ID and set `JIGX_APP_ID`.
 
 ```sh
 S=skills/jigx-ux/scripts/sim.sh

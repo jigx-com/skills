@@ -82,13 +82,16 @@ Use one set of words, icons and colours across the app.
 | Offline | "Offline" / "You're offline. Changes are saved on this device." | Neutral grey, not red | Header indicator. Banner only where a feature needs a connection |
 | Saved locally, waiting | "Waiting to sync" | Neutral / `isWaitingSync` | Row, record header |
 | Syncing | "Syncing" (with count if useful) | `primary` | Header indicator |
+| Accepted, awaiting completion | "Processing" | Neutral | Record and progress |
+| Outcome uncertain | "Checking submission" during reconciliation, then "Review needed" if unresolved | `warning` | Record and issue list |
 | Synced | Nothing, or "Synced" briefly | `positive` (short-lived) | Don't decorate every synced row |
 | Sync failed, retrying | "Will retry" | `warning` | Row, home indicator |
 | Sync failed, needs user | "Sync failed: open to fix" | `negative` | Row, record banner, home badge |
 | Data freshness | "Updated 09:40" / "As of yesterday" | Secondary text | Lists and figures from a sync |
 
-- **Connectivity and sync states are mutually exclusive on screen.** Show the one
-  that applies (Offline, Syncing, Waiting (n), Issues (n), idle), not several.
+- Use one summary indicator. Keep record-level issues accessible even when
+  offline. Show "Will retry" only for scheduled retries and "Synced" only
+  for the matching confirmed revision. Keep newer edits visible.
 - **Never show a false Offline.** Base the indicator on the platform's real
   connectivity state, and don't show it during a normal sync.
 - **"Saved on device" is a success, but not "Uploaded".** Use queue or sync state for
@@ -100,8 +103,9 @@ Use one set of words, icons and colours across the app.
 - **Offline refresh explains itself.** Pulling to refresh while offline shows "You're
   offline. Showing data from 09:40", not a failure or an endless spinner.
 - **Sync issues are actionable.** A sync issue screen lists each failed record in user
-  terms (what, when, why in plain words) with Retry and Open record. Raw payloads stay
-  behind a support or debug view.
+  terms (what, when, why in plain words). Offer Retry only when safe.
+  For uncertain outcomes, offer reconciliation or Open record. Keep raw
+  payloads and credentials out of the UI and diagnostics.
 
 ## 6. Conflicts and server-side changes
 

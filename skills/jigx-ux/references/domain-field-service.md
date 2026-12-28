@@ -40,8 +40,8 @@ Typical states: Scheduled → Travelling (Depart) → On site (Arrive) → In pr
 → Paused → Completed, with Cancelled as an exception.
 
 - **Show only the next valid action** as the main bottom action (Start, Pause or
-  Resume, Complete). Put rare transitions (Cancel, Reschedule) in the overflow with a
-  confirm.
+  Resume, Complete). Put rare transitions such as Cancel or Reschedule in a labeled
+  action sheet or the record header and confirm the consequence.
 - **Record timestamps automatically.** The technician never types the time of a
   status change. Show the recorded time in the confirmation ("Started at 09:42").
 - **Follow confirm, then work, then navigate** for Start, Pause, Resume and Complete
