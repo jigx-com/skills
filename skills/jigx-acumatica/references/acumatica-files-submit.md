@@ -49,23 +49,30 @@ conversions:
 
 Files require the remote parent ID. For locally created parents:
 
-1. save parent locally with temporary ID
+1. save the parent and file rows under a stable local parent ID
 2. sync/create parent in Acumatica
-3. resolve the remote ID or NoteID for the file row while preserving its local parent link
-4. release file queue rows that were waiting for the parent
+3. store the returned Acumatica ID/NoteID separately and resolve it for the upload URL
+4. release file queue rows that were waiting for the remote parent ID
 5. map over file rows and upload one by one
 
-For direct, single-file PUTs confirm the runtime's concurrency and ordering.
-Mapping rows does not itself prove serial execution. Reuse the existing file
-queue when present. Map its states to the following examples.
+There is no batch media upload pattern. Use `executeEntities` map behavior to upload
+one file per request. Check concurrency and ordering on the target runtime.
+Use a single claim at a time when strict serialization is required.
+
+For offline-capable apps, reuse the existing file queue. Map its states to
+the following examples.
 
 - `notStarted` for uploadable files
-- `waitingParent` or `parentTmpId` while the parent or child still has a local ID
+- `waitingParent` or `parentTmpId` until the owner has a remote ID
 - `uploading` while an upload call is active
 - `failed` for user-visible retry
 - `succeeded` when the upload is confirmed
 
-Release only files whose required parent and child keys are confirmed.
+Drain data operations before file uploads. Parent create/update responses should save
+the remote ID before the file queue starts. Recovery should inspect runtime
+sync status before retrying an `uploading` file; if the runtime status shows success,
+mark the file row succeeded instead of uploading again.
+
 Match the upload to the correct operation, parent, file and attempt before
 adopting a success receipt. A generic successful sync or reused filename is
 insufficient. Preserve the local file when the outcome is unknown.

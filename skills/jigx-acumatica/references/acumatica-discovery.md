@@ -68,8 +68,9 @@ Rules of thumb:
    `/entity/<Endpoint>/<version>/swagger.json`. A customer may have built a custom
    endpoint exposing extended or bespoke entities; check for it before assuming
    `Default` is all there is.
-6. Never send the user to the Acumatica UI or a portal to run discovery you can run
-   yourself.
+6. Use authorized connections for discovery. If a diagnostic tool requires
+   the owner to enter credentials and run it locally, prepare its inputs and
+   interpret the sanitized results. Keep credentials and raw reports private.
 
 ## What Each Source Can And Cannot Tell You
 

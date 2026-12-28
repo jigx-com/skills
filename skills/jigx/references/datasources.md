@@ -71,9 +71,12 @@ SELECT id, json_extract(data, '$.name') AS name, data
 FROM [records]
 WHERE @searchText IS NULL
    OR json_extract(data, '$.name') LIKE '%' || @searchText || '%'
-ORDER BY json_extract(data, '$.name')
+ORDER BY json_extract(data, '$.name'), id
+LIMIT 50
 ```
 
+For large sets, let users narrow the search or page through the remaining matches.
+Keep the saved selection resolvable even if it falls outside the first page.
 Sort dropdowns by the key users recognize, then by description when useful.
 
 ## Refresh After Save
@@ -91,9 +94,9 @@ Keep read refresh and writeback separate.
 - Pull-to-refresh or a refresh button may fetch latest read data, but should not drain
   outbound write queues unless the product explicitly defines that refresh as a submit
   action.
-- Primary save actions should not make remote writes in offline-capable flows.
-- A visible explicit action such as Sync, Submit, or Send should be the boundary that
-  starts outbound writes.
+- A manual-submit workflow keeps Save local until the user submits. In an
+  auto-sync workflow, Save can authorize dispatch after the local commit.
+  Reconnect may resume authorized work. See [Offline sync](offline-sync.md).
 
 When a remote read refresh can touch data the user edits locally, protect local rows:
 

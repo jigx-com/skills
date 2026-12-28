@@ -112,9 +112,11 @@ Recommended pattern:
 
 1. Reuse the existing read or delta response where possible. Use a separate lightweight change indicator only when the flow needs one.
 2. Compare it to a committed read watermark that is not derived from dirty local rows.
-3. Show the user that server changes exist.
+3. Show pending server changes when user action is needed.
 4. Refresh only safe records or safe child rows.
-5. Keep the old committed watermark when dirty local work blocks a server change.
+5. Hold the checkpoint for that inquiry and address until every page has been
+   applied or the blocked changes and server versions are durably deferred.
+   Never derive it from the newest local row.
 6. Make blocked changes visible to the user instead of hiding the banner.
 
 If cleanup removes remote records that are now inactive or deleted, first identify the
@@ -171,14 +173,6 @@ and local-to-remote mapping durably. A 202 acknowledges acceptance, not completi
 poll the documented status resource with bounded attempts and resume after restart.
 Only forward authentication to a validated status URL under the configured endpoint.
 
-After a lost response, reconcile before repeating a create. An unseen child number or
-primary flag alone is insufficient under concurrent creation: require an unambiguous
-parent relationship plus a matching baseline/snapshot or a server-supported correlation
-key. Preserve local edits while adopting remote identity. An uncertain create with no
-provable match stays blocked for reconciliation; absence alone is not proof it failed.
-Use an approved external-reference field for correlation when available; a marker in
-user-visible notes is a product tradeoff, not a universal integration requirement.
-
 ## Session release
 
 Follow [session and licence discipline](acumatica-discovery.md#session-and-licence-discipline).
@@ -199,6 +193,19 @@ supported completion or error path.
   with the instance session monitor when available. HTTP success alone cannot
   prove the intended session was released.
 
+## Reconciling a create
+
+An unseen child number, a primary flag or a missing lookup result alone
+is insufficient. Require an unambiguous parent relationship and a matching
+pre-action snapshot or a server-supported correlation key. Preserve later edits.
+If the outcome is still uncertain, block dependent work for repair.
+See [Acumatica writes](acumatica-writes.md).
+
+For operations where a lost success response could create duplicates, run an
+idempotency or "find existing remote record" preflight before retrying the create. If
+the remote record already exists, reconcile local state and mark the command succeeded
+instead of creating a duplicate.
+
 ## Error UX And Repair
 
 Acumatica may return useful details inside 400/500 response bodies. Parse and store:
@@ -218,9 +225,9 @@ and follow [reconciliation](acumatica-writes.md#choose-the-recovery-path).
 
 ## Send Feedback
 
-Treat a queued action's `onSuccess` as local acceptance. Show a remote save
-only after the matching response is persisted. For linked documents track
-parent and child results separately. A confirmed parent can still have a
+REST execute-action `onSuccess` confirms local queue acceptance, not server success.
+Show a remote save only after persisting the matching final response.
+For linked documents track parent and child results separately. A confirmed parent can still have a
 failed child or pending file. Retire only errors for the resolved attempt.
 See the generic `offline-sync.md` for queue diagnostics.
 

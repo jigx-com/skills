@@ -49,7 +49,7 @@ parameter shapes until devices with older work have a safe migration path.
    timestamp alone can tie. Block only dependent work on a failure. Define how
    other records advance and how an interrupted claim is recovered.
 3. Match success and failure to the claimed attempt. Ignore stale callbacks.
-   Before reclaiming an expired item check for matching live work. A timeout
+   Before reclaiming an expired item, check for matching live work. A timeout
    is not proof the remote operation failed.
 4. Stop when there is no eligible work. A listener that writes its own watched
    table needs a state transition that makes the next evaluation ineligible.
@@ -63,6 +63,12 @@ disconnect, a rejected response and process death. A failed command may remain
 terminal or be removed. Reconnect alone does not establish that it will run again.
 Never edit internal queue tables as an application retry strategy.
 
+Distinguish the record ID from the operation it identifies. A server-supported
+idempotency key stays fixed for replays of one operation. A later edit may
+require a new key even on the same record. Preserve the original attempt's
+payload identity when the provider replays it. Dispatch a newer revision
+separately after reconciliation.
+
 - **Known unsent or transient rejection** — use one retry owner. Respect backoff,
   retry limits and Retry-After where supplied. Do not layer a second retry loop
   over provider retries. Allow a scoped manual retry after exhaustion.
@@ -72,6 +78,9 @@ Never edit internal queue tables as an application retry strategy.
   If evidence is insufficient, keep the draft and show a repair action.
 - **Validation, access or conflict** — show an actionable message, retain the
   work and gate dependent actions. Do not replay unchanged invalid data.
+- **Accepted for processing** — for an asynchronous response such as HTTP
+  202, persist the operation handle and follow the endpoint's bounded status
+  protocol. Do not resubmit while waiting for completion.
 - **Confirmed** — record the result before releasing dependent work. Removing an
   error or a command is not proof. Show any remaining file or child work separately.
 

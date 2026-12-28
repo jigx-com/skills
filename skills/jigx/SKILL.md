@@ -19,12 +19,30 @@ needed for the task.
 5. Follow the project's source of truth. For SDK projects inspect generated YAML.
    For hand-written YAML inspect the built package. Preserve supported runtime
    versions and existing queued work.
-6. For offline saves or retries read [Offline sync](references/offline-sync.md).
-   For HTTP bodies or guard behavior read [REST execution](references/rest-execution.md).
-   For initial sync or performance read [Datasources](references/datasources.md).
-7. For new solutions or changes to forms, sync or submit, use
-   [Runtime verification](references/runtime-verification.md) before implementation.
-   Run the checker before publishing and test the affected journey on the target app.
+6. For queued writes, review dispatch and request construction together.
+   For offline startup, identify the required data before choosing what to defer.
+7. For a new solution or changed form/sync/submit journey, read
+   `references/runtime-verification.md` before implementation. Run its generated
+   checker before publishing and verify the affected target-app journey. Compilation
+   alone does not establish working behavior.
+
+## Reference Map
+
+- [Offline sync](references/offline-sync.md) covers claim ownership, edit ordering and recovery.
+- [REST execution](references/rest-execution.md) covers serialization, pagination and guards.
+- `references/recipe-index.md` - when to read each reference.
+- `references/app-architecture.md` - project layout, constants, build/deploy order.
+- `references/datasources.md` - local tables, SQL, JSON extraction, search, refresh.
+- `references/forms-state-navigation.md` - forms, save actions, dirty state, inputs,
+  parent-child IDs, copy flows.
+- `references/tabs-sections-lists.md` - tabbed workspaces, sections, list items,
+  swipe actions, header actions, bottom actions.
+- `references/media-pdf-javascript.md` - media fields, file paths, HTML/PDF generation,
+  scripts, share/regenerate flows.
+- `references/jsonata-validation-formatting.md` - JSONata, validation, formatting,
+  dropdowns, icons, and field conventions.
+- `references/runtime-verification.md` - generated checks, device journeys, debug
+  evidence and verification claims.
 
 ## Guardrails
 

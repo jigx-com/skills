@@ -20,6 +20,7 @@ copy; the final parent Save validates and commits the aggregate atomically befor
 queuing any authorized submission. Back/Cancel discards that editing scope. Navigation
 must not create saved business records or trigger submission. If the product instead
 requires header-first saving or autosave, implement that explicit contract.
+
 ## Save Actions And Queued Sync
 
 For offline-capable flows, a screen save should persist facts, not remote payloads.
@@ -34,10 +35,14 @@ form save
   -> navigate or refresh local UI
 ```
 
-Save children against a stable local parent ID even while offline. Follow
-[Offline sync](offline-sync.md) for key mapping, coalescing and acknowledgments.
-Only clear the form's discard warning after successful local persistence.
-The record can still have unsent work.
+Clear the discard warning only after successful local persistence. The
+record can still have unsent work. See [Offline sync](offline-sync.md) for
+coalescing, ordered actions and revision-aware acknowledgments.
+
+Do not block child work only because the parent has not been synced yet. Generate
+stable local IDs for new parents and children. Keep returned remote IDs separately
+when local children or queued work refer to those IDs. If an app deliberately rekeys
+local rows, update every dependent row and queued reference together.
 
 ## Dirty State And Discard Warning
 
