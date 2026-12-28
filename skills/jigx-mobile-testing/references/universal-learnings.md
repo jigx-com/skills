@@ -58,8 +58,9 @@ their own, e.g. `com.jigx.<brand>.android`). Most entries cost someone an hour; 
 - Dropdowns: data-driven items are `dropdown-item.<row-uuid>` (only static lists use `.0`) → select
   by text; multi-select needs **Confirm**; items toggle, so re-tapping a selected or rehydrated item
   clears it; the last item can sit under the sheet padding; "Other" reveals a field (+1 to counter).
-- The More tab is an app-switcher modal; More → back does not fire `onFocus`. To fire it:
-  `keyevent KEYCODE_HOME; sleep 3; am start -n <pkg>/com.jigx.android.MainActivity`, and check
+- Test navigation focus separately from a foreground return. Navigate away
+  and back for `onFocus`. For `onAppActivated` use
+  `keyevent KEYCODE_HOME; sleep 3; am start -n <pkg>/com.jigx.android.MainActivity` and check
   `pidof <pkg>` is unchanged (a resume, so `onLoad` stays out of the experiment).
 - `adb input swipe` fired `onRefresh` on some screens and nothing on others → confirm from events
   (zero events, not even `whenResult:false`, = gesture not registered) → else cold start. Grep a jig
@@ -257,25 +258,21 @@ their own, e.g. `com.jigx.<brand>.android`). Most entries cost someone an hour; 
 ### Command queue
 - `_commandQueue` = `(id, queue, type, payload, state, error, retryCount, retryAfter)`; the body is
   in `payload` (no `entity`/`data` columns).
-- Success deletes the command: no row after an online submit is the success signature. `failed` rows
-  park forever; `retryCount`/`retryAfter` stay NULL. Prove a write by syncing and reading
-  `LastModifiedDateTime`/the field back. Retries resend the stored payload; nothing re-evaluates.
-- A singular REST `execute-entity` reports `.successful` before any I/O, so `successful = false`
-  retry branches never fire (an `isOffline` guard hides it in offline tests).
-- DYNAMIC saves apply locally at once (offline too) and queue as `type='save'`,
-  `queue='DATA_PROVIDER_DYNAMIC'` (`$.data` = written fields). They drain one at a time (~6-7 s), so a
-  small offline batch is gone before the bridge returns → queue extra work (image writes) to widen
-  the window, read `substr(payload,1,400)` on the first beat, never force-stop mid-drain.
-- `_commandQueue.error` keeps only the status line; the full REST response is in the in-app error
-  sheet (tap the toast, screenshot, scroll gently) and in `EXECUTE` events.
-- Per-attempt error handlers write one row per attempt (25 for one failed upload) → count-agnostic rules.
-- Status 0/503/504/empty-200 are ambiguous (the write may have committed); 401/429 are
-  rejected-before-processing. Never auto-retry a non-idempotent create on the ambiguous ones.
+- Queue removal, an unchanged failed row or local `.successful` alone cannot
+  confirm a remote write. Check the provider, build, attempted revision,
+  persisted receipt and the affected record. See `jigx-field-lessons.md`.
+- On a retry, distinguish captured parameters from data queried at dispatch.
+  Verify both retained work and new dispatch after restart.
+- For a fast Dynamic Data drain, capture scoped metadata on an authorized test
+  record. Avoid extra writes to widen the window. Redact payloads and logs.
+- A timeout, 5xx or ambiguous response may follow a commit. Check the
+  endpoint's actual evidence of rejection before treating 401 or 429 as
+  replayable. Use one retry owner and reconcile uncertain creates.
 - In a REST step the wire body is what the function's `inputTransform` builds (e.g.
   `functionParameters.msgBody`), not the sibling `data:` (the optimistic local row).
 
 ### Sync bookkeeping
-- `_syncStatus` tracks DYNAMIC syncs, not REST sends. `_lastSync(provider, entity, timestamp, token)`
+- Check `_syncStatus` coverage for the actual provider and runtime. `_lastSync(provider, entity, timestamp, token)`
   answers "was it pulled, when". DYNAMIC row `timestamp`s move only on content change and are rewritten
   by the sync → record wall-clock save times yourself.
 - `_syncScope`: a declared `instanceId` that never fires leaves the scope `syncing` forever. A drop
@@ -401,11 +398,17 @@ their own, e.g. `com.jigx.<brand>.android`). Most entries cost someone an hour; 
 
 ---
 
-## Benign platform noise (do not file)
+## First snapshot warnings
+
+A late first callback needs investigation when repeated or correlated with
+a stalled journey. Measure queue delay, listener bursts, SQL and rendering
+separately. Check the actual runtime's fallback. A warning by itself proves
+neither a slow query nor a frozen screen.
+
+## Common platform noise to verify
 
 - `MCP_INTERNAL_ERROR EPERM … rename state.json` bursts on Windows hosts (the MCP's file lock).
 - Occasional `HEARTBEAT_FAILURE`, and query timeouts right after an app restart.
-- `onQueryCollectionSnapshot() … Timeout for first snapshot` warnings on busy screens.
 - Polling handlers flooding a window with `whenResult:false` ACTION + EXPRESSION events.
 - "Activity not started, intent has been delivered to currently running top-most instance".
 - "Generating PDF" hanging with a debug session attached → confirm with no session first.

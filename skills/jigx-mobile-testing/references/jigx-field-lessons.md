@@ -127,25 +127,22 @@ an un-awaited result is truthy and every test spuriously passes. Bind context as
 
 ## Command queue and sync
 
-- **The command queue does not re-evaluate payloads.** A retry cannot recapture GPS, a timestamp or any other
-  value → the evaluated payload is stored in `_commandQueue` and re-sent verbatim (one failed submit produced
-  25 identical retry rows) → fix capture-timing bugs where the payload is built, not in the retry path.
-
-- **Successful commands are deleted from `_commandQueue`.** "I submitted twice and the queue still holds the same
-  two `failed` rows" → there is no `synced` state; a success is deleted, so only `queued`/`processing`/`failed`
-  are ever visible and an unchanged queue is the success signature → prove a write landed from the synced
-  entity row's `LastModifiedDateTime` and field value. Parked `failed` rows are stale leftovers nothing clears.
+- **Separate captured inputs from dispatch-time queries.** A stored GPS value or
+  event time must survive replay. A queued function can still query local rows at
+  dispatch. Check the generated function and target runtime before assuming what a
+  retained retry or a new dispatch will evaluate.
+- **Match the result to the operation.** Commands may disappear after success.
+  An unchanged or empty queue proves neither failure nor completion. Compare the
+  attempted revision, persisted response, newer local edits and remote record.
+  Look for waiting and failed work before diagnosing a stall.
 
 - **A command can park at `queued` with `error` NULL.** Nothing that keys on a non-empty `error` sees it →
   `getTokenCredentials() Retry count exceeded` (the app cannot fetch the access token) → `am force-stop` and
   re-fire the session deeplink; it clears without a QR scan.
 
-- **Solution state is not queryable, but a parked command shows it.** `_settings` reads empty and
-  `@ctx.solution.state` is in-memory → `SELECT id, queue, type, payload, state, error, retryCount FROM _commandQueue`
-  (there is no `data` column): a REST row's `parameters` carry the resolved credential name and base URL; a DD
-  row carries `@ctx.user.email`, the **app** login, which is not the debug MCP login. To force a row to exist,
-  go offline (`adb shell svc wifi disable`), do the writes, and read the queue through the UI while offline;
-  online, small commands drain faster than the bridge reconnects.
+- For diagnostics, select only the needed queue columns, for example
+  `SELECT id, type, state, retryCount FROM _commandQueue` after checking the schema.
+  Keep payloads, credentials and personal data out of reports.
 
 - **"Stuck on Fetching Data" is a stalled `_syncScope`, not `interrupted`.** First check:
   ```sql

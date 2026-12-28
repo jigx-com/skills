@@ -1,15 +1,9 @@
 ---
 name: jigx-mobile-testing
 description: >
-  Use this skill whenever the user wants to run, automate, or design an automated test of a
-  Jigx mobile solution on a paired device — driving the app with adb and observing it through
-  the jigx_debug MCP (live logs + on-device SQLite). Triggers include "test this form",
-  "run a test on the solution", "automate testing", "QA this jig", "regression test",
-  "set up a test for <form>", or any request to exercise app behaviour on the phone and verify
-  it. Always use this skill before starting any device test — it loads the accumulated test
-  knowledge first, enforces the verify-against-ground-truth loop, and writes learnings back so
-  every run is sharper than the last. Use it even if the user just says "test it" without
-  mentioning adb or the MCP explicitly.
+  Use for testing Jigx solutions on a paired Android device with adb and Jigx
+  Debug, including offline forms, regression checks, log capture and verification
+  against device SQLite. Use the project's chosen tools for other platforms.
 ---
 
 # Jigx Mobile Testing Skill
@@ -22,12 +16,13 @@ this skill is the brain that orchestrates them:
   and session control.
 - **Hands** — `adb` (uiautomator + `input`): taps, text entry, swipes, network toggles,
   app lifecycle.
-- **Memory** — the test-knowledge base in `docs/test-knowledge/` (see Step 0). This is the part
-  that makes the agent improve over time. There is no learning without the write-back step.
+- **Memory** — the test-knowledge base in `docs/test-knowledge/` (see Step 0).
 
-The agent does **not** retain anything between runs. "Getting smarter" means reading the
-knowledge base at the start of every run and distilling durable findings back into it at the
-end. Treat that loop as non-optional.
+Follow the target repo's app and device instructions. For Frontline, use
+`targetAppName: frontline` for debug sessions and pairing QR codes. Use the
+requested platform's tools for iOS UX checks or dedicated performance timing.
+A read-only run keeps sanitized findings in the report. Apply the journal and
+knowledge-base edits below only where writing project notes is in scope.
 
 ---
 
@@ -40,7 +35,7 @@ learned so far. There are two tiers:
   JSONata/YAML and debug-MCP traps) and `references/universal-learnings.md` (device rig, pairing,
   network rigs, benign platform noise). Read both once per session.
 - **Per repo** (this solution only): `docs/test-knowledge/` in the repo under test. **If it does
-  not exist, create it from `templates/test-knowledge/`** (copy the folder, then fill the
+  not exist and project notes are in scope, create it from `templates/test-knowledge/`** (copy the folder, then fill the
   solution model with the user before testing). Never copy another customer's knowledge base
   into a repo: their selectors, tenants and bug signatures are noise here.
 
@@ -79,7 +74,7 @@ the run context:
    model. For a multi-tenant test, this is the axis you iterate.
 4. `adb devices` — confirm exactly one target device is attached.
 
-Open a new run-journal entry now (see `docs/test-knowledge/run-journal.md`) and record: date,
+When maintaining project notes, open a run-journal entry (see `docs/test-knowledge/run-journal.md`) and record: date,
 form, tenant/org, build mode (published vs publish=true), commit/branch if known, device.
 
 **Credential boundary:** never put a Jigx password into the skill, the journal, a saved query
@@ -126,7 +121,7 @@ uses, so test findings map straight onto investigation patterns. For each form, 
 | Field validation | required/format rules block submit; valid input passes | inline |
 | `isDirty` / draft save | partial entry persists; reopen rehydrates from LOCAL storage | `references/adb-recipes.md` — draft rehydration |
 | Offline submit | row persists locally with pending status while offline | `references/adb-recipes.md` — offline submit |
-| Sync | on reconnect, pending row flips to synced + the backend write lands (re-read the record) | `references/adb-recipes.md` — offline submit |
+| Sync | on reconnect, only authorized work resumes. Confirm the matching revision by remote readback | `references/adb-recipes.md` — offline submit |
 | Upload progress / retry | attachment upload resumes/retries after network drop | `references/adb-recipes.md` — upload retry |
 | PDF generation | PDF generates with locally-staged images present | inline + DB check |
 | Multi-tenant routing | record routes to the correct tenant for the selected org | `references/adb-recipes.md` — multi-tenant |
@@ -137,26 +132,18 @@ checklist stays honest.
 
 ---
 
-## Step 4 — On failure: hand off, don't diagnose
+## Step 4 — Preserve the evidence on failure
 
-This skill **finds and characterises** defects; it does not root-cause them. When a step fails,
-stop investigating and emit a pre-filled investigation prompt for the `jigx-investigation` skill,
-categorised by the dimension that failed. Include:
-
-- the exact repro steps (the adb sequence that triggered it),
-- the captured **log signature** from the failing window,
-- the **DB state** observed vs expected,
-- the tenant/org and build under test.
-
-This makes test → investigate → plan → implement → re-test one closed system across the two
-skills. The investigation skill will save its plan to `docs/plans/<kebab-name>.md`; reference
-that filename in the run journal so the loop is traceable.
+Record the steps, sanitized log signature, expected and observed device state,
+tenant alias and build. Continue diagnosis when requested. If a separate
+handoff is useful, pass this evidence to `jigx-investigation` and link the plan
+from the journal when present.
 
 ---
 
 ## Step 5 — Distil (the step that creates learning)
 
-Never end a run without this. Promote only the **durable** findings from this run's journal
+For an authorized journal update, promote only the **durable** findings from this run's journal
 entry into the curated knowledge base:
 
 - **New/changed selector or ready-signal** → update `solution-model.md`. (UI shifted; future

@@ -1,30 +1,28 @@
 ---
 name: jigx-investigation
 description: >
-  Use this skill whenever the user mentions investigating a bug, issue, or unexpected behavior
-  in a Jigx app. Triggers include "investigate this", "look into this bug", "create an
-  investigation prompt", "something isn't working", "I need to debug", or any description of
-  a Jigx UI or action bug. Always use this skill before writing
-  any investigation prompt — it ensures the prompt follows the correct structure, saves a plan
-  to an .md file, and provides the follow-up instance prompt automatically.
+  Use to prepare a Jigx bug investigation prompt, reproduction plan or handoff
+  for another session. For direct diagnosis or repair, use the evidence checks
+  without replacing the requested work with a plan.
 ---
 
 # Jigx Investigation Skill
 
-When the user describes a bug or asks for an investigation prompt for their Jigx app, follow this workflow every time without being asked.
+Use the prompt and plan templates when a handoff is requested. During an
+active investigation, continue the requested diagnosis or implementation.
 
-## Hard rule: unsure → `jigx-research`
+## Verify uncertain behavior
 
 Never write a Jigx behaviour, property, action type or default into a prompt, a question or a
 plan as fact unless you can cite it: an installed `jigx*` skill reference, the builder schema
 (`~/.vscode/extensions/jigx.jigx-builder-*/assets/schemas/`, `file:line`), or a working precedent
-in the repo (`file:line`). If you are unsure, run the `jigx-research` agent first with numbered
-questions (R1, R2…) and put its cited answers in the prompt's **Context**. An answer of
-"Not confirmed" goes into the prompt as an open question for the investigator, not as a fact.
+in the repo (`file:line`). If available and authorized, use `jigx-research` for
+unresolved questions. Otherwise inspect the installed implementation,
+schema and documented behavior directly. Keep unsupported claims open.
 
 Before writing, load the installed Jigx best-practice skills (list them with
 `find .claude/skills .agents/skills ~/.claude/skills ~/.codex/skills -maxdepth 1 -name 'jigx*' 2>/dev/null`;
-read each `SKILL.md` and `references/recipe-index.md`) so the questions target known traps.
+read the relevant `SKILL.md` and its recipe index where present) so the questions target known traps.
 
 ---
 
@@ -53,8 +51,8 @@ Structure every investigation prompt with these sections:
 jigx-research answers]
 
 **Rule for the investigator:**
-If you are unsure how a Jigx component, action, datasource or expression behaves, run the
-jigx-research agent and cite its answer (skill reference, schema file:line, docs.jigx.com URL or
+If you are unsure how a Jigx component, action, datasource or expression behaves, cite a verified source directly or use the
+jigx-research agent when available (skill reference, schema file:line, docs.jigx.com URL or
 repo file:line). Do not guess, and do not present an uncited Jigx behaviour as a root cause.
 
 **Files to investigate:**
@@ -142,5 +140,3 @@ Derive the filename from the bug description in kebab-case:
 | Pause button not re-enabling after Resume | `pause-button-state-fix.md` |
 | Depart/Arrive not setting status to In Progress | `depart-arrive-status-fix.md` |
 | Draft not rehydrating on reopen | `draft-rehydration-fix.md` |
-
-
