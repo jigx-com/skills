@@ -9,10 +9,11 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import assert from 'node:assert/strict'
-import { spawn } from 'node:child_process'
+import { spawn, execFileSync } from 'node:child_process'
 
 const PASSWORD = 'pw-9f3kQz'
 const log = []
+let failLogout = false
 const server = http.createServer((req, res) => {
   const u = decodeURIComponent(req.url)
   let body = ''
@@ -28,7 +29,7 @@ const server = http.createServer((req, res) => {
       res.writeHead(204, { 'Set-Cookie': 'ASP.NET_SessionId=s1; path=/' })
       return res.end()
     }
-    if (u === '/entity/auth/logout') return json(204)
+    if (u === '/entity/auth/logout') return json(failLogout ? 500 : 204)
     if (!String(req.headers.cookie).includes('s1')) return json(401, { message: 'not signed in' })
     if (u === '/entity') return json(200, { version: { acumaticaBuildVersion: '25.200.0248' }, endpoints: [{ name: 'SALESEP', version: '1.0.0' }, { name: 'Custom', version: '2.0.0' }] })
     if (u === '/entity/Custom/2.0.0/Hidden/$adHocSchema') return json(500, { exceptionMessage: 'The type is not found: X' })
@@ -112,11 +113,30 @@ assert.match(report, /\| \(empty\) \| 1 \|/)
 assert.doesNotMatch(report, /Secret Store|C1|C3/) // a tally copies no other columns
 assert.doesNotMatch(report + fs.readFileSync(path.join(dir, `probe-selftest-${new Date().toISOString().slice(0, 10)}.json`), 'utf8'), new RegExp(PASSWORD))
 
-// 3. A non-test manifest needs the host typed; a wrong answer stops before any login.
-writeManifest({ environment: 'production' })
-r = await run(`nope\n${PASSWORD}\n`)
-assert.equal(r.code, 1)
-assert.equal(count(r.requests, /auth\/login$/), 0)
+// 3. A draft, a non-test manifest or a changed target stops before any request.
+const src = path.join(dir, 'output.json')
+fs.writeFileSync(src, '{}')
+const generator = path.join(path.dirname(probe), 'manifest-from-solution.mjs')
+const draft = JSON.parse(execFileSync(process.execPath, [generator, src, '--base', base], { encoding: 'utf8' }))
+assert.equal(draft.environment, 'unconfirmed')
+for (const environment of [draft.environment, 'production', undefined]) {
+  writeManifest({ environment })
+  r = await run(new URL(base).host + '\n' + PASSWORD + '\n')
+  assert.equal(r.code, 1, r.out)
+  assert.deepEqual(r.requests, [])
+}
+writeManifest()
+r = await run(PASSWORD + '\n', ['--base', base + 'other/'])
+assert.equal(r.code, 1, r.out)
+assert.deepEqual(r.requests, [])
+
+// 4. A failed check logout cannot start a second login.
+failLogout = true
+r = await run(PASSWORD + '\n')
+assert.equal(r.code, 1, r.out)
+assert.match(r.out, /logout failed/)
+assert.equal(count(r.requests, /auth\/login$/), 1)
+assert.equal(count(r.requests, /auth\/logout$/), 1)
 
 server.close()
 fs.rmSync(dir, { recursive: true })

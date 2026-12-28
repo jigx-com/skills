@@ -23,11 +23,12 @@ probe follows.
   PUT-style "read". For an entity that is only reached by PUT, check its schema
   (`"read": null`).
 - **One failed login at most.** The first login is a check on its own. A wrong password
-  stops the run there, and any later failed login stops it too, so the user cannot be
-  locked out. Every session that logs in is logged out, on failure too.
-- **Test environments only.** A manifest whose `environment` is not `"test"` makes the
-  owner type the host name before anything is sent. Never set `"test"` on an environment
-  you have not confirmed with the owner.
+  stops the run there, and any later failed login stops it too. Attempt logout on
+  success and failure. Stop on a failed initial logout and check the instance session monitor.
+- **Test environments only.** Draft manifests are unconfirmed. The owner verifies
+  the exact instance root and companies before setting `environment` to `"test"`.
+  The probe rejects a different base or an unconfirmed manifest before any request.
+  A label alone cannot prove that a server is a test instance.
 - **Reports stay local.** Sample rows are customer data. The report goes next to the
   manifest under the repo's local `docs/`. It is never committed, pasted into a ticket or
   copied onto the admin list.

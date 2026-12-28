@@ -28,7 +28,7 @@ Acumatica-specific integration rules.
 5. Confirm whether the task is inbound lookup sync, local-first outbound sync, direct
    submit, file upload, or retry/error handling. For any offline/batch create or
    update, read `references/acumatica-sync.md` before designing tables or actions.
-6. Confirm REST versus OData. Prefer REST when possible.
+6. Route bulk reads to GI/OData and addressed document operations to contract REST.
 7. Confirm required `$expand` values before implementing lookups that need nested data.
 8. Keep Acumatica config casing exact: `acumaticaURL` and `acumaticaOdataURL`.
 9. Use `accessToken` with type/value `acuerp`; do not hardcode access tokens.
@@ -74,7 +74,7 @@ Acumatica-specific integration rules.
 ## Guardrails
 
 - Never run the Acumatica probe with credentials yourself, look for credentials, or
-  add a non-GET request to it. The owner runs it; reports stay local.
+  add writes to it. Only login and logout use POST. The owner runs it locally.
 - Never guess or default the Acumatica release. Derive it from the build or ask; a
   release the knowledge base does not cover is designed from the live schema, never
   from a neighbouring release.

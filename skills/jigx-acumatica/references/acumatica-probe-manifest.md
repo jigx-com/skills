@@ -31,8 +31,8 @@ which stays local. `scripts/probe/manifest-from-solution.mjs` drafts it; a perso
 
 | Key | Meaning |
 |---|---|
-| `base` | The instance root, ending in `/`. `--base` overrides it. |
-| `environment` | `"test"` runs straight away. Anything else makes the owner type the host name first. |
+| `base` | The verified test instance root, ending in `/`. A different `--base` is refused. |
+| `environment` | Drafts start as `"unconfirmed"`. Only the owner should set `"test"` after verifying the target. Other values stop before any request. |
 | `companies.match` | A case-insensitive regex over the companies on the login page. Use `companies.list` for exact names. `--companies` overrides both. |
 | `interesting` | A regex. Matching custom fields on each entity, and matching inquiry names in the OData list, are called out in the report. |
 | `endpoints[].entities[]` | Each one gets an `$adHocSchema` GET. `read` is the query string for one GET of rows; `null` means schema only, which is right for anything reached by PUT. `expect` lists field paths that must be in the schema (`Details.X` looks inside the detail rows). `sample` is the number of rows to copy into the report. |

@@ -21,7 +21,7 @@ if (!manifestPath || !args.user) {
   process.exit(1)
 }
 const M = JSON.parse(fs.readFileSync(manifestPath, 'utf8'))
-const BASE = (args.base ?? M.base).replace(/\/?$/, '/')
+const BASE = (args.base ?? M.base ?? '').replace(/\/?$/, '/')
 const USER = args.user
 const today = new Date().toISOString().slice(0, 10)
 const OUT = args.out ?? path.join(path.dirname(manifestPath), `probe-${M.name ?? 'acumatica'}-${today}.md`)
@@ -51,13 +51,14 @@ class Session {
   }
 
   async send(method, url, body) {
-    if (method !== 'GET' && !/entity\/auth\/(login|logout)$/.test(url)) throw new Error(`refused: ${method} ${url}`)
+    const auth = method === 'POST' && (url === BASE + 'entity/auth/login' || url === BASE + 'entity/auth/logout')
+    if (method !== 'GET' && !auth) throw new Error('refused unexpected request method')
     const headers = { Accept: 'application/json' }
     if (body) headers['Content-Type'] = 'application/json'
     if (this.cookies.size) headers.Cookie = [...this.cookies].map(([k, v]) => `${k}=${v}`).join('; ')
     if (this.basic) headers.Authorization = 'Basic ' + Buffer.from(`${USER}@${this.company}:${this.password}`).toString('base64')
     try {
-      const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(TIMEOUT) })
+      const res = await fetch(url, { method, headers, redirect: 'error', body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(TIMEOUT) })
       for (const c of res.headers.getSetCookie?.() ?? []) {
         const [pair] = c.split(';')
         const i = pair.indexOf('=')
@@ -124,7 +125,7 @@ function tally(rows, field) {
 
 async function listCompanies() {
   try {
-    const html = await (await fetch(BASE + 'Frames/Login.aspx', { signal: AbortSignal.timeout(30_000) })).text()
+    const html = await (await fetch(BASE + 'Frames/Login.aspx', { redirect: 'error', signal: AbortSignal.timeout(30_000) })).text()
     const select = html.match(/<select[^>]*cmbCompany[^>]*>([\s\S]*?)<\/select>/i)
     return select ? [...select[1].matchAll(/<option[^>]*value="([^"]*)"/gi)].map((m) => m[1]).filter(Boolean) : []
   } catch {
@@ -254,11 +255,10 @@ function report(results) {
   return L.join('\n')
 }
 
-// Test environments only, unless the owner types the host name to go on.
-if (M.environment !== 'test') {
-  const host = new URL(BASE).host
-  const typed = await ask(`Manifest environment is "${M.environment ?? 'unset'}", not "test". Type ${host} to probe it anyway: `, false)
-  if (typed.trim() !== host) { console.error('Stopped.'); process.exit(1) }
+// A change of target requires a fresh owner-confirmed manifest.
+if (M.environment !== 'test' || !M.base || BASE !== M.base.replace(/\/?$/, '/')) {
+  console.error('Stopped. Confirm the test instance root and set environment to "test" in the manifest.')
+  process.exit(1)
 }
 
 const listed = await listCompanies()
@@ -279,7 +279,10 @@ if (!ok(first)) {
   console.log(`failed: ${verdict(first)}\nStopped after one failed attempt. Nothing else was tried.`)
   process.exit(1)
 }
-await check.logout()
+if (!ok(await check.logout())) {
+  console.error('Check logout failed. Verify the session in SM201530 before trying again.')
+  process.exit(1)
+}
 console.log('OK')
 
 const results = []

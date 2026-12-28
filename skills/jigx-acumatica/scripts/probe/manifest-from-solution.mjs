@@ -66,7 +66,7 @@ for (const c of calls) {
 const manifest = {
   name: args.name ?? path.basename(path.resolve(src, fs.statSync(src).isFile() ? '../..' : '.')),
   base: args.base ?? '<https://host/Instance/>',
-  environment: 'test',
+  environment: 'unconfirmed',
   companies: { match: '.' },
   interesting: '',
   endpoints: [{
