@@ -1,45 +1,25 @@
 # Acumatica Sync
 
-## Device-Local Acumatica Storage
+## Storage and ownership
 
-For device-local drafts and caches whose remote owner is Acumatica, use unprefixed
-table names and the local provider. `default/*` identifies Jigx Dynamic Data: even REST result operations or
-local-provider actions on these names generate cloud synchronization commands.
-Use local SQLite datasources, `.local(table, 'save')` execute actions, and
-`provider: 'DATA_PROVIDER_LOCAL'` plus entity/method on submit-form actions.
-Keep intentional Jigx-shared data in Dynamic Data; determine ownership per table
-rather than moving every table to local storage.
+Use the generic Jigx `datasources.md` storage rules. Keep Acumatica-owned drafts
+and caches device-local unless deliberately shared. With the SDK use
+`.local(table, 'save')` or the corresponding local provider on submit.
+Dynamic Data reference sets can coexist with those drafts.
 
 When correcting an existing default-table implementation, migrate existing rows
 before sync without changing IDs. Preserve draft/signature/file data and storage
 metadata. Write an idempotent migration marker after all copies. Block submission
 until the marker exists and return a visible not-ready result from preflight. Do not
 rely on a false REST `when` or a thrown expression: either can become a successful
-no-op in the runtime. Archive only obsolete Dynamic Data commands before removing
-those exact commands; preserve REST commands and in-flight work.
+no-op in the runtime. Use a supported migration path for obsolete commands. Preserve
+REST commands and in-flight work. Do not delete internal queue rows manually.
 
-The intended flow is local save, pending-state tracking, explicit Acumatica submit,
-then merge the server response into the same local table.
-
-Separate the lifecycle into explicit blocks:
-
-```text
-initial hydration
-  -> Acumatica reads populate local tables
-
-local work
-  -> user edits local tables and queue intent rows only
-
-safe inbound refresh
-  -> Acumatica reads update clean local rows and show change indicators
-
-explicit outbound sync/submit
-  -> queued Acumatica writes drain in order
-```
-
-Do not let normal screen open/focus or ordinary local saves create hidden Acumatica
-writes. If a screen needs latest server information during the day, put that behind a
-read-only refresh action and protect dirty local rows.
+For a new manual-submit flow keep edits local until Submit. For an existing
+auto-sync flow preserve the user's authorization boundary. A committed Save
+may authorize later dispatch. A reconnect can resume this work without another
+tap. A screen focus, lookup refresh or partial form edit must not authorize a
+new write. Keep inbound refresh independent from outbound dispatch.
 
 ## Offline Batch Create/Update Rule
 
@@ -52,10 +32,9 @@ local customers must also be saved into `customers`:
 
 - save new local rows into the same entity table with `Remote: "new"`
 - save edits to previously synced rows into the same entity table with `Remote: "dirty"`
-- select pending rows from that table where `Remote != "remote"`
+- select pending rows using the legacy-safe defaults under [Remote Field](#remote-field)
 - call Acumatica from a centralized sync/upload action with `executeEntities`
-- on successful response, `upsert-merge` the response back into the same table with
-  `Remote: "remote"` and a sync timestamp
+- merge the confirmed response into the same table. Set `Remote: "remote"` and a sync timestamp only for the matching revision with no newer edits
 
 Do not introduce a separate table such as `customerCreateQueue`, `customer-create-queue`,
 or `pendingCustomers` for the same entity unless the business process requires a
@@ -131,57 +110,25 @@ AND id NOT LIKE '\_tmp%' ESCAPE '\'
 
 Recommended pattern:
 
-1. Pull a lightweight change indicator or timestamp list.
+1. Reuse the existing read or delta response where possible. Use a separate lightweight change indicator only when the flow needs one.
 2. Compare it to a committed read watermark that is not derived from dirty local rows.
-3. Show the user that server changes exist.
+3. Show pending server changes when user action is needed.
 4. Refresh only safe records or safe child rows.
-5. Keep the old committed watermark when dirty local work blocks a server change.
+5. Hold the checkpoint for that inquiry and address until every page has been
+   applied or the blocked changes and server versions are durably deferred.
+   Never derive it from the newest local row.
 6. Make blocked changes visible to the user instead of hiding the banner.
 
 If cleanup removes remote records that are now inactive or deleted, first identify the
 safe parent set that has no dirty children, pending commands, or pending files. Delete
 children only for that safe set, then delete the parents.
 
-## Command Queue Shape
+## Queue ownership
 
-Use an operation queue when writes must be ordered, replayed, retried, or combined with
-file uploads. Queue rows should store intent, not payload snapshots:
-
-```json
-{
-  "operationType": "entity-upsert",
-  "operationFamily": "entity",
-  "scopeType": "parent",
-  "scopeId": "local-or-remote-id",
-  "sequenceMillis": 1780000000000,
-  "status": "notStarted",
-  "attemptCounter": 0,
-  "payloadStrategy": "justInTime",
-  "payloadSnapshot": null
-}
-```
-
-Coalesce data update operations for the same parent when possible. For example, many
-local child edits can become one queued parent data upsert that builds the current
-body from local tables later. Keep business actions that must preserve timeline order
-as separate queue operations with their original mobile timestamp.
-
-## Just-In-Time Payloads
-
-Queued REST functions should receive the minimum identifiers needed to find local data.
-Inside the function:
-
-1. query the queue row
-2. query the latest parent row
-3. query child rows and related local tables
-4. build Acumatica `.value` wrapped JSON in `inputTransform`
-5. send the request
-6. merge the Acumatica response back into local tables
-7. clear dirty markers only for rows covered by that response
-
-Do not build and store the full REST body when the user presses Save. That creates a
-stale payload maintenance problem when the user edits the same record multiple times
-before syncing.
+Use the generic `offline-sync.md` decision table. A pending entity and a runtime
+command do not require a second business queue. Reuse stable document IDs and
+query the latest committed lines in the function. See [Detail writes](acumatica-writes.md).
+Keep ordered business actions separate from replaceable edits.
 
 ## Syncable State
 
@@ -213,10 +160,27 @@ parent response:
 Never overwrite a temp ID in one table without replacing references in dependent
 tables and queued commands.
 
+## Dependent Offline Creates
+
+When one new record requires another record's Acumatica ID, save the related local
+records with stable IDs and queue their writes in dependency order. For example, an
+offline opportunity for a new customer can require customer creation, contact
+creation, primary-contact assignment, and then opportunity creation. Each queued
+function reads the preceding step's **persisted** Acumatica ID when it runs. Do not
+use an earlier queued action's immediate output to build a later request, and never
+send a temporary local customer ID to Acumatica as a remote relationship key.
+
+Stop dependent commands when a create fails or its outcome is uncertain. Reconcile
+that create before retrying it so a lost response cannot produce a duplicate. Keep
+the same local customer and contact IDs across reopening and retry; expose the
+blocked step and its repair path in sync status.
+
 ## Command Queue Retry
 
-Failed REST calls remain in the command queue as failed commands. A retry action should
-requeue failed commands for the current business record in command order.
+Determine whether the runtime retained, retried or removed a failed command.
+Recover only the authorized document and dependency chain. A retry of a retained
+command and a fresh dispatch can run different guard branches. Verify both.
+Never run application and provider retry loops for the same write.
 
 For native actions that create linked records asynchronously, persist intent and the
 pre-action identity/revision snapshot before sending. Store the returned status URL
@@ -224,36 +188,39 @@ and local-to-remote mapping durably. A 202 acknowledges acceptance, not completi
 poll the documented status resource with bounded attempts and resume after restart.
 Only forward authentication to a validated status URL under the configured endpoint.
 
-After a lost response, reconcile before repeating a create. An unseen child number or
-primary flag alone is insufficient under concurrent creation: require an unambiguous
-parent relationship plus a matching baseline/snapshot or a server-supported correlation
-key. Preserve local edits while adopting remote identity. An uncertain create with no
-provable match stays blocked for reconciliation; absence alone is not proof it failed.
-Use an approved external-reference field for correlation when available; a marker in
-user-visible notes is a product tradeoff, not a universal integration requirement.
+## Session release
 
-Do not ask users to select arbitrary individual failed calls unless the business flow
-can safely retry them out of order. Usually, retry all failed calls for the record in
-queue order.
+Follow [session and licence discipline](acumatica-discovery.md#session-and-licence-discipline).
+For session-consuming mobile REST calls, reuse the connection and release at
+the end of the batch. A sequential synchronous flow can release in the final
+step with failure handling. If submission only enqueues work, release after
+actual execution, including work resumed after reconnect. Use the runtime's
+supported completion or error path.
 
-When starting a full send cycle again, clear or supersede old visible error records so
-the user sees the current attempt.
+- Scope cleanup to the connection that actually made the requests. A single
+  independent call can be its own batch. Work dispatched later must have its
+  own release path. Do not block unrelated pending offline work on logout.
+- Exclude logout itself, local checklist writes, UI events, skipped operations
+  and stateless reads. Avoid triggering cleanup on every table change. An
+  old success marker cannot authorize another logout.
+- Test offline entry, a burst of checkbox changes, reconnect, failed requests
+  and a second batch. Expect zero logouts for local-only edits. Verify release
+  with the instance session monitor when available. HTTP success alone cannot
+  prove the intended session was released.
 
-Queue drain best practices:
+## Reconciling a create
 
-- Start the drain from a visible user action such as Sync now, Submit, or Send.
-- Mark one command `syncing` before starting its REST call.
-- Use `_syncStatus` or an equivalent runtime status table to detect interrupted calls.
-- Block later commands while one command is failed, terminal failed, or still syncing.
-- On success, mark the command succeeded and trigger the next command.
-- On failure, preserve the command, write a user-visible error row, and stop the drain.
-- Keep progress visible while the drain is active; do not remove and re-add banners as
-  each individual command changes state.
+An unseen child number, a primary flag or a missing lookup result alone
+is insufficient. Require an unambiguous parent relationship and a matching
+pre-action snapshot or a server-supported correlation key. Preserve later edits.
+If the outcome is still uncertain, block dependent work for repair.
+See [Acumatica writes](acumatica-writes.md).
 
 For operations where a lost success response could create duplicates, run an
 idempotency or "find existing remote record" preflight before retrying the create. If
 the remote record already exists, reconcile local state and mark the command succeeded
-instead of creating a duplicate.
+instead of creating a duplicate. The generic retry policy by outcome, claim pattern and
+test matrix are in the `jigx` skill, `references/writes-and-duplicates.md`.
 
 ## Error UX And Repair
 
@@ -261,30 +228,29 @@ Acumatica may return useful details inside 400/500 response bodies. Parse and st
 
 - a short user message
 - the target entity or line when available
-- the original technical body for diagnostics
+- a safe error code and correlation ID for support
 - a repair hint or nearest screen route
 
 The app should stop dependent sync work after an error and take the user to the
 nearest screen where the local data can be fixed. Retrying should use the corrected
 local rows and rebuild the payload just in time.
 
-Network errors should be user friendly. Store the raw technical message separately,
-but show guidance such as "Run Sync again when the connection is stable."
+Network errors should be user friendly. For a known unsent request offer the existing retry
+path. If the server might have committed the write, show it as unconfirmed
+and follow [reconciliation](acumatica-writes.md#choose-the-recovery-path).
+
 ## Send Feedback
 
+Before an explicit Price or Sync action that changes Acumatica, explain which saved
+record, related rows, and attachments it will send, and whether Acumatica will update
+pricing. Ask for confirmation using the action's verb. Match the description to the
+actual queued work and keep the Core Jigx confirmation guidance for other effects.
+
 REST execute-action `onSuccess` confirms local queue acceptance, not server success.
-Acknowledge it as a send request. Derive completion from a successful REST response
-persisting the remote ID and `Remote: "remote"`. For a multi-document submission,
-the parent may already be remote while a child or readback still failed: derive overall
-completion from the whole submission, including required primary actions and readback.
-Show a completion result/timestamp after retry instead of merely removing the failed
-row. For live queue status, watch
-`_commandQueue`, filter by provider, `type='function'`, function ID, and
-the command's declared parent reference as well as `parameters.id` (a quote command's
-`id` may identify the child). States are queued, processing, waiting,
-and failed; a successful command is removed. Do not let obsolete failed commands
-override a newer confirmed save with no current error. Never display raw payloads
-or function execution contexts; they may contain authentication data.
+Show a remote save only after persisting the matching final response.
+For linked documents track parent and child results separately. A confirmed parent can still have a
+failed child or pending file. Retire only errors for the resolved attempt.
+See the generic `offline-sync.md` for queue diagnostics.
 
 ## Direct Submit Flow
 
@@ -304,12 +270,12 @@ active, update sibling quotes, then submit.
 
 ## Validation Checklist
 
-Before deploy, inspect generated YAML and confirm:
+For the default `Remote` pattern, inspect generated YAML and confirm the following. For existing apps verify the equivalent guarantees under their own markers.
 
 - the local create/edit form saves to the same entity table used by inbound sync
-- new rows set `Remote: "new"` and edited synced rows set `Remote: "dirty"`
-- the pending datasource selects from that same table with `Remote != "remote"`
+- new rows stay `Remote: "new"` until acknowledged and edited synced rows set
+  `Remote: "dirty"`
+- the pending selector handles existing markers and missing fields safely
 - inbound sync uses `upsert-merge` for local-first tables that can contain unsynced rows
-- Acumatica response operations `upsert-merge` back into the same table with
-  `Remote: "remote"`
+- only the matching confirmed revision becomes `Remote: "remote"`
 - datasource SQL declares every table it references under `entities`

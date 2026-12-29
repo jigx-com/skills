@@ -77,3 +77,18 @@ Before previewing or generating from local files:
 - handle empty file path
 - handle file path from another device
 - show a "not generated yet" placeholder or alert instead of failing the screen
+
+## Offline transfer ownership
+
+Distinguish a local file, upload to cloud storage and delivery to a downstream
+record. Show each required outcome from its own receipt. For Dynamic Files let
+Jigx manage transport. Do not build a competing uploader or poll internal queue
+rows per thumbnail. A downstream consumer needs a stable file/version and
+destination key to handle duplicate deliveries. For an existing REST uploader
+retain its own bounded recovery until explicitly migrating.
+
+Calculate download candidates by matching stable remote file IDs against usable
+local copies for the same record. Drive visibility, count and action from that
+same set. Subtracting two counts fails when a new local file is absent from a
+stale remote list. Test an empty list, duplicate rows, one shared ID, disjoint
+sets, missing files and a refresh after upload.

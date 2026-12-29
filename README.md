@@ -106,6 +106,16 @@ Project-local installs are written under the current repository:
 - Claude Code: `.claude/skills/`
 - Codex: `.agents/skills/`
 
+## Choosing a reference
+
+| Question | Start with |
+| --- | --- |
+| What can trigger another write after reconnect? | [Offline sync](skills/jigx/references/offline-sync.md) |
+| How should a queued function build JSON? | [REST execution](skills/jigx/references/rest-execution.md) |
+| Why does a list time out or open empty offline? | [Datasources](skills/jigx/references/datasources.md) |
+| Which Acumatica details belong in a PUT? | [Detail writes](skills/jigx-acumatica/references/acumatica-writes.md) |
+| When should a mobile batch release a licensed session? | [Acumatica sync](skills/jigx-acumatica/references/acumatica-sync.md#session-release) |
+
 ## Usage Guidance
 
 Use `jigx` for all generic Jigx app work: screens, forms, datasources, navigation,
@@ -113,8 +123,8 @@ tabs, media, PDFs, local data, validation, generated YAML, and build/deploy work
 
 Use `jigx-acumatica` together with `jigx` when the app integrates with Acumatica:
 REST/OData functions, `acuerp` tokens, `acumaticaURL` casing, lookup expands,
-local-first sync, command queue retry, file upload, PDF attachment, and service order
-submission patterns.
+local-first sync, command queue retry, file upload, PDF attachment, service order
+submission patterns, and the read-only probe of a customer's test environment.
 
 Use `jigx-performance` when a Jigx app is slow, and before merging changes to a
 solution. It loads on its own when you write queries, indexes or lists.
@@ -156,6 +166,15 @@ The checker exits nonzero on errors and reports warnings separately. It catches
 undeclared state, hidden action groups, SQL binding mistakes, and local REST
 context/pagination errors. It does not validate live business data or prove that
 a device submission succeeded.
+
+The Acumatica skill includes a read-only probe of a customer's test environment
+(`skills/jigx-acumatica/scripts/probe/`). The owner runs it with their own
+credentials; it sends only GETs plus login and logout, and stops after one failed
+login. Its self-test runs against a local fake instance:
+
+```sh
+node skills/jigx-acumatica/scripts/probe/selftest.mjs
+```
 
 For Acumatica integrations, combine the
 [screen KB and its companion skill](https://github.com/jigx-com/acumatica-kb-mcp)
