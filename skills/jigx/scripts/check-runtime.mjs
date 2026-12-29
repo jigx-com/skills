@@ -62,7 +62,7 @@ export function checkRuntime(app) {
     }
     // Mobile supplies solution scripts to records, but not operation conditions/configuration.
     walk(fn,(node,path)=>{
-      if(!node?.type?.startsWith('operation.'))return;
+      if(typeof node?.type!=='string'||!node.type.startsWith('operation.'))return;
       for(const [key,value] of Object.entries(node.forRowsWithValues??{})) {
         if(value!==null && typeof value==='object') add('partition-value-shape',`${path}.forRowsWithValues.${key}`,'Partition equality requires a scalar. Use scoped SQL with serialized JSON for multiple parent IDs.');
       }

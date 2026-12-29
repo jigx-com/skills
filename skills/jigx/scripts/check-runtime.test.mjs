@@ -61,3 +61,13 @@ test('literal partition arrays are rejected while scalar values remain valid',()
  f.operations[0].forRowsWithValues.parentId='=@ctx.parameters.id';
  assert.deepEqual(codes({functions:{read:f}}),[]);
 });
+
+test('a field named type does not stop validation of operations',()=>{
+ const read=fn();
+ read.parameters.type={location:'query',type:'string'};
+ read.operations=[{type:'operation.update',forRowsWithValues:{parent:['a','b']}}];
+ const app={functions:{read}};
+ assert.deepEqual(codes(app),['partition-value-shape']);
+ read.operations[0].forRowsWithValues.parent='a';
+ assert.deepEqual(codes(app),[]);
+});

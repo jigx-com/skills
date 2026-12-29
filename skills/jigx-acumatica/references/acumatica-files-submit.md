@@ -1,14 +1,21 @@
 # Acumatica Files, PDFs, And Submit
 
+## Select the upload owner
+
+The queue below describes direct contract REST uploads. If the project already
+uses Jigx Dynamic Files and a server-side relay, follow the generic
+`media-pdf-javascript.md` guidance. Do not add a parallel REST upload. Verify
+the relay's receipt against the intended Acumatica record and file version.
+
 ## File Upload URL
 
 Acumatica file uploads usually use a `files/...` endpoint, not the entity endpoint.
 The URL includes the entity screen path and the remote parent record ID or NoteID.
 
-Example service order pattern:
+Example for an absolute endpoint base without a trailing slash:
 
 ```text
-https://{acumaticaURL}files/PX.Objects.FS.ServiceOrderEntry/ServiceOrderRecords/{recordId}/{filename}
+{acumaticaURL}/files/PX.Objects.FS.ServiceOrderEntry/ServiceOrderRecords/{recordId}/{filename}
 ```
 
 Confirm the path from:
@@ -66,12 +73,14 @@ includes the file. Keep files from a copied record separate unless copying them 
 an explicit product requirement.
 
 There is no batch media upload pattern. Use `executeEntities` map behavior to upload
-files one at a time.
+one file per request. Check concurrency and ordering on the target runtime.
+Use a single claim at a time when strict serialization is required.
 
-For offline-capable apps, use a file queue:
+For offline-capable apps, reuse the existing file queue. Map its states to
+the following examples.
 
 - `notStarted` for uploadable files
-- `waitingParent` or `parentTmpId` while the parent or child still has a local ID
+- `waitingParent` or `parentTmpId` until the owner has a remote ID
 - `uploading` while an upload call is active
 - `failed` for user-visible retry
 - `succeeded` when the upload is confirmed
@@ -81,6 +90,10 @@ the remote ID before the file queue starts. Recovery should inspect runtime
 sync status before retrying an `uploading` file; if the runtime status shows success,
 mark the file row succeeded instead of uploading again.
 
+Match the upload to the correct operation, parent, file and attempt before
+adopting a success receipt. A generic successful sync or reused filename is
+insufficient. Preserve the local file when the outcome is unknown.
+
 ## PDF Attachment
 
 When attaching generated PDFs:
@@ -89,7 +102,7 @@ When attaching generated PDFs:
 - regenerate if missing or stale
 - save the new local PDF path
 - upload after the service order exists remotely
-- retry failed upload commands through the command queue
+- retry through the existing upload owner after checking for prior delivery
 
 Do not treat a PDF path saved on another device as valid.
 

@@ -90,6 +90,16 @@ Project-local installs are written under the current repository:
 - Claude Code: `.claude/skills/`
 - Codex: `.agents/skills/`
 
+## Choosing a reference
+
+| Question | Start with |
+| --- | --- |
+| What can trigger another write after reconnect? | [Offline sync](skills/jigx/references/offline-sync.md) |
+| How should a queued function build JSON? | [REST execution](skills/jigx/references/rest-execution.md) |
+| Why does a list time out or open empty offline? | [Datasources](skills/jigx/references/datasources.md) |
+| Which Acumatica details belong in a PUT? | [Detail writes](skills/jigx-acumatica/references/acumatica-writes.md) |
+| When should a mobile batch release a licensed session? | [Acumatica sync](skills/jigx-acumatica/references/acumatica-sync.md#session-release) |
+
 ## Usage Guidance
 
 Use `jigx` for all generic Jigx app work: screens, forms, datasources, navigation,

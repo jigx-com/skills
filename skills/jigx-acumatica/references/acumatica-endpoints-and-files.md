@@ -7,7 +7,7 @@ attaching files to records.
 
 ## Discovery And Shape
 
-- Endpoints: `GET /entity`. Each endpoint has a version; use the newest.
+- Endpoints: `GET /entity`. Confirm the configured version and mapping. Changing versions requires compatibility tests.
 - Contract: `GET /entity/<Endpoint>/<version>/swagger.json`.
 - Read: `GET /entity/<Endpoint>/<version>/<Entity>` with `$select`, `$filter`, `$top`,
   and `$expand`.
@@ -77,7 +77,6 @@ its key from the create.
   temporary id. See `acumatica-files-submit.md` for the queue shape that waits on it.
 - Auth mirrors the read path: a per-user bearer when present, otherwise an explicit
   login, the call, then logout.
-- A validation-mode attach proves the endpoint and entity resolve without writing. Use
-  it before committing the first real file.
+- If the integration provides a documented non-writing validation mode, use it to check routing. Verify actual attachment delivery separately on an authorized test record.
 - Files stay separate from the record save. A single aggregate call can carry a
   document and its lines, but file endpoints need the remote id that call returns.

@@ -71,3 +71,26 @@ request authorization headers or full debugger state into reports.
 Review generated artifacts and actual failure evidence. Read back the published
 configuration. Report static checks, live contract reads, local save/reopen and
 remote submission/readback separately. Queue acceptance is not a successful save.
+
+## Offline and upgrade acceptance
+
+Choose the rows affected by the change. Use authorized test records. Compare
+against the previous build with the same data and record how many requests each
+step produces, including reads, retries and cleanup. Verification reads belong
+in the test harness unless the workflow itself requires them.
+
+| Exercise | Evidence to collect |
+| --- | --- |
+| Fresh sign-in, finish startup, disconnect before first screen visit | Required reference IDs already local, labels and both icon states render. |
+| Edit A, B, C offline, navigate away and restart | Latest values survive. One replaceable intent per record. Independent work can progress. |
+| Server accepts A, response lost, edit B offline, reconnect twice | Reconcile A without a duplicate. B survives late success and error callbacks. |
+| Refresh while dirty, then deliver an older page | No disappearing draft, blank sibling overwrite or premature watermark advance. |
+| Start and finish offline with a file backlog | Dependency order preserved. Missing media visible. Each required file reaches the correct parent once. |
+| Upgrade without clearing data, then reconnect during a pending operation | Old parameters, padded IDs and absent counters work. No resend of completed work. |
+| Trigger focus, table change and reconnect together, then idle | No duplicate claims or self-sustaining requests. Test bounded failure, restart and manual repair too. |
+
+For a release, verify deployment origin, organization, solution ID, name, version
+and transport variant independently. Back up the current content and compare
+the intended diff. Preserve settings and credentials. Check the served package
+and the installed version separately. Separate device events by version when
+available. Sparse telemetry cannot establish that work completed.

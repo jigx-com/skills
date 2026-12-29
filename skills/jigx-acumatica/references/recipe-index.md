@@ -12,21 +12,15 @@
 | Sync lookup/reference data, choose REST/OData, use `$expand` | `acumatica-lookups-expands.md` |
 | Upload files, verify binary attachments, attach PDFs, submit service orders | `acumatica-files-submit.md` |
 | New integrations and app-equivalent live contract tests | `integration-verification.md` |
+| Construct detail arrays, save line notes, reconcile uncertain writes or guard actions | `acumatica-writes.md` |
+| Diagnose API sessions, logout frequency or licence errors | `acumatica-discovery.md` and `acumatica-sync.md` |
 
 ## Generic Dependency
 
-Use the generic `jigx` skill for:
-
-- forms
-- datasources
-- tabs
-- navigation
-- media capture
-- PDF generation
-- local parent-child IDs
-- UI actions
-
-This skill only adds Acumatica-specific integration rules.
+Use the generic `jigx` skill for UI and local state. For queued work use its
+`offline-sync.md` for dispatch, `rest-execution.md` for the provider contract
+and `runtime-verification.md` for device tests. For SQLite tuning or startup
+hydration use `datasources.md`.
 
 Use `jigx-acumatica-kb` to query the screen knowledge base. `acumatica-screen-logic.md`
 explains what its answer means and how far to trust it; it does not repeat how to call it.
@@ -40,7 +34,7 @@ tables, queue rows, refresh actions, or REST functions.
 
 ## Case-Sensitive Config
 
-Use these exact fields everywhere:
+For the standard configuration use these exact fields. Preserve an existing solution's parameter contract when it differs.
 
 - REST base URL: `acumaticaURL`
 - OData base URL: `acumaticaOdataURL`

@@ -2,11 +2,10 @@
 
 ## REST Versus OData
 
-Prefer REST endpoints when possible because responses are already shaped like Acumatica
-entity JSON with `.value` wrappers.
-
-Use OData when needed for reference tables or performance, but expect flat responses
-and transform them into the local shape.
+Use [the read contract](acumatica-reads-and-sync-contract.md) for list and
+lookup sync. Prefer a Generic Inquiry over OData for bulk reads. Use contract
+REST for addressed documents, required nested data and writes. Map flat inquiry
+rows and wrapped REST rows to the existing local shape.
 
 | Topic | REST | OData |
 | --- | --- | --- |

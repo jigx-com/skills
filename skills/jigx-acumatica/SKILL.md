@@ -5,18 +5,19 @@ description: Use when building Jigx apps that integrate with Acumatica ERP, incl
 
 # Jigx Acumatica
 
-Use this skill together with the generic `jigx` skill. Read the generic Jigx references
-for screen, form, datasource, tab, media, and PDF patterns. Use this skill only for
-Acumatica-specific integration rules.
+Use [the recipe index](references/recipe-index.md) to select the relevant
+integration references. The generic `jigx` skill owns local storage, queue
+execution, REST serialization, UI and performance. Apply both for mobile writes.
 
 ## Workflow
 
 1. Read `references/recipe-index.md`.
 2. For a new integration, read `references/acumatica-discovery.md` first: find the
-   customer's release from the instance build, pick the channel by job, and keep every
-   session bounded by a logout. SOAP/UI probes are for agent-side discovery and
-   Acumatica configuration only; Jigx mobile cannot execute SOAP calls and must use
-   the discovered screen facts through Generic Inquiries/OData, contract REST, or an
+   customer's release from the build. Use Generic Inquiries/OData for bulk
+   lists. Limit REST to addressed reads, writes, files and supported actions.
+   Use workflow actions for transitions. Release licensed sessions after work
+   finishes, including errors. Reserve SOAP/UI for agent-side discovery and
+   Acumatica configuration. Jigx mobile uses GI/OData, contract REST, or an
    explicitly provided server-side bridge.
 3. Before designing anything on a screen, read `references/acumatica-screen-logic.md`
    and use `jigx-acumatica-kb`. Reconcile with the live instance when a connection
@@ -39,9 +40,12 @@ Acumatica-specific integration rules.
 
 ## Reference Map
 
+- [Acumatica writes](references/acumatica-writes.md) covers detail notes, guarded
+  actions and reconciliation. Pair it with the generic Jigx offline sync and
+  REST execution references when building queued requests.
 - `references/recipe-index.md` - when to read each Acumatica reference.
 - `references/acumatica-discovery.md` - probing an instance, SOAP/UI probe boundaries
-  for Jigx mobile, the three channels by job, release from build, session and licence
+  for Jigx mobile, channel selection, release from build, session and licence
   discipline, reading Acumatica errors.
 - `references/acumatica-screen-logic.md` - what the screen knowledge base carries,
   the release rule, reconciling with the live instance, provenance, what it cannot know.
@@ -75,7 +79,7 @@ Acumatica-specific integration rules.
   or an explicitly available server-side bridge.
 - Never sync a large list through the screen API or contract REST. Lists go through
   a Generic Inquiry.
-- Never leave an Acumatica session open. Login, work, logout, on failure too.
+- Release licensed sessions at the end of actual work, including error paths.
 - Never invent a dropdown's rows, an enum value, or a cascade. Reproduce the row
   source, harvest enum values from the instance, and prove a cascade with a read.
 - Never ship a lookup that has not round-tripped against the writable endpoint.
@@ -89,11 +93,8 @@ Acumatica-specific integration rules.
 - Never change `acumaticaURL` or `acumaticaOdataURL` casing.
 - Never assume nested fields are present without `$expand`.
 - Never send Jigx internal fields to Acumatica.
-- Never build queued Acumatica payloads in the screen save action; pass identifiers
-  and build the body from local tables when the queue drains.
-- Never create a separate same-entity queue table for local-first create/update unless
-  the business flow explicitly needs a different table. Use the entity's local table
-  plus `Remote: "new" | "dirty" | "remote"` as the default.
-- Never lose failed commands. Use command queue retry or explicit error records.
+- Preserve local drafts and the identity of unconfirmed writes. Build queued
+  bodies at dispatch from scoped local data. Apply results only to the matching
+  attempt. Follow the existing tracking convention or use the sync reference.
 - Never overwrite local IDs in child records without replacing queued references when
   the queue still contains temporary IDs.

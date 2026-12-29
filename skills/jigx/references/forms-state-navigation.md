@@ -11,8 +11,8 @@ Primary form saves should usually:
 5. Disable discard warning.
 6. Navigate back or refresh the current workspace.
 
-Do not call a remote API from the primary save action unless the app intentionally
-uses a direct submit flow.
+For auto-sync, commit locally before queuing the authorized write. For manual
+submit, keep Save local until the user submits.
 
 For a tabbed document with an explicit final Save/Cancel, edit an isolated temporary
 copy, including child rows. A child Save accepts changes into the parent's editing
@@ -20,6 +20,7 @@ copy; the final parent Save validates and commits the aggregate atomically befor
 queuing any authorized submission. Back/Cancel discards that editing scope. Navigation
 must not create saved business records or trigger submission. If the product instead
 requires header-first saving or autosave, implement that explicit contract.
+
 ## Save Actions And Queued Sync
 
 For offline-capable flows, a screen save should persist facts, not remote payloads.
@@ -29,15 +30,14 @@ form save
   -> validate local business fields
   -> upsert parent/child rows into local tables
   -> mark rows dirty/pending
-  -> write or coalesce a minimal queue intent
+  -> record pending work for the configured submit flow
   -> clear dirty UI state
   -> navigate or refresh local UI
 ```
 
-Queue intent rows should contain identifiers, operation type, ordering, retry metadata,
-and a payload strategy such as `justInTime`. They should not contain full request
-bodies copied from the form. The eventual sync action should re-query the local tables
-so repeated local edits collapse into the latest state.
+Clear the discard warning only after successful local persistence. The
+record can still have unsent work. See [Offline sync](offline-sync.md) for
+coalescing, ordered actions and revision-aware acknowledgments.
 
 Do not block child work only because the parent has not been synced yet. Generate
 stable local IDs for new parents and children. Keep returned remote IDs separately

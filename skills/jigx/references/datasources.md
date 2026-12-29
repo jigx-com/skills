@@ -4,8 +4,10 @@
 
 Choose device-local or cloud-shared storage by ownership; offline capability alone
 does not mean a draft belongs in a cloud-synchronized Dynamic Data table. Keep temporary
-editing copies device-local. The Acumatica skill documents the provider/table naming
-contract for externally owned ERP records. A typical table stores:
+editing copies device-local. Use unprefixed local tables with DATA_PROVIDER_LOCAL for
+device-only drafts. Treat `default/*` as Dynamic Data. A local operation on
+such a table can still produce a cloud command. Inspect the actual provider
+and generated operations before changing ownership. A typical table stores:
 
 - `id` as the row key
 - `data` as JSON
@@ -86,9 +88,12 @@ SELECT id, json_extract(data, '$.name') AS name, data
 FROM [records]
 WHERE @searchText IS NULL
    OR json_extract(data, '$.name') LIKE '%' || @searchText || '%'
-ORDER BY json_extract(data, '$.name')
+ORDER BY json_extract(data, '$.name'), id
+LIMIT 50
 ```
 
+For large sets, let users narrow the search or page through the remaining matches.
+Keep the saved selection resolvable even if it falls outside the first page.
 Sort dropdowns by the key users recognize, then by description when useful.
 
 ## Refresh After Save
@@ -107,9 +112,9 @@ Keep read refresh and writeback separate.
 - Pull-to-refresh or a refresh button may fetch latest read data, but should not drain
   outbound write queues unless the product explicitly defines that refresh as a submit
   action.
-- Primary save actions should not make remote writes in offline-capable flows.
-- A visible explicit action such as Sync, Submit, or Send should be the boundary that
-  starts outbound writes.
+- A manual-submit workflow keeps Save local until the user submits. In an
+  auto-sync workflow, Save can authorize dispatch after the local commit.
+  Reconnect may resume authorized work. See [Offline sync](offline-sync.md).
 
 When a remote read refresh can touch data the user edits locally, protect local rows:
 
@@ -165,3 +170,37 @@ arrays when the mobile runtime does not.
 Device-local files are not portable across devices. Always guard preview and share
 flows against missing files. A file path saved on iOS may not exist on Android, and a
 file path saved before reinstall may no longer exist.
+
+## First offline opening
+
+Map every offline screen to its local prerequisites, including question sets,
+lookup labels and the selected date range. A table declaration or a lazy screen
+read does not prove rows were downloaded. Include required bounded reference
+sets in an existing startup sync with the correct provider and permissions.
+Check that the rows are present before claiming readiness. Distinguish missing
+required data from a legitimate empty result. Never pass a required checklist
+because zero questions were available. Use bundled icons for both states and
+test before any online visit can warm an image cache.
+
+## Measure a slow subscription
+
+- Record the trigger, subscription count, time to first callback, SQL duration,
+  result size and UI delay separately. A first-snapshot timeout can include
+  scheduling, database contention or processing. Check whether a fallback starts
+  while the original read is still active. Do not add polling or remove recovery
+  on the strength of a timeout warning alone.
+- Inspect high-frequency table writes and actual listener dependencies before
+  indexing. Declare all read tables and remove unrelated subscriptions. Avoid
+  decoding large payloads on every row when a cheap state predicate can narrow
+  candidates. Verify the plan and timings on the target SQLite version.
+- Use EXPLAIN QUERY PLAN with realistic bindings. Match expression indexes to
+  the exact JSON paths, normalization, null defaults and collation. Consider a
+  partial index when few rows are pending. Check malformed legacy JSON before
+  indexing. Measure cold build, reads and write overhead with and without it.
+- Reuse the existing index step after tables exist. Use CREATE INDEX IF NOT EXISTS
+  and a versioned name for a changed definition. Skip missing tables, allow
+  repair after partial installation and avoid DDL on repeated UI events.
+- Compare old and new selectors on identical databases. Preserve aliases,
+  types, scalar versus array shape, bindings, ordering, joins, empty results,
+  dirty flags and retry thresholds. Include padded keys, missing fields, tied
+  timestamps, large completed histories and competing claims.
