@@ -1,6 +1,6 @@
 ---
 name: jigx-acumatica
-description: Use when building Jigx apps that integrate with Acumatica ERP, including probing an instance, running a read-only probe of a customer's test environment to list what its admin must change (endpoints, entities, fields, generic inquiries, access rights per company), using SOAP/UI probes to understand screens, choosing between generic inquiries and contract REST for mobile, reading a screen's built-in logic and reconciling it with the customer's instance, selector and cascade rules, on-demand and delta reads, custom endpoint creation, REST and OData functions, Acumatica config values, acuerp access tokens, .value payload wrappers, lookup sync, expand selection, local-first sync, command queue retry, file uploads, PDF attachment, and service order submission.
+description: Use when building Jigx apps that integrate with Acumatica ERP, including screen design, local knowledge base discovery, probing an instance, running a read-only probe of a customer's test environment to list what its admin must change (endpoints, entities, fields, generic inquiries, access rights per company), using SOAP/UI probes to understand screens, choosing between generic inquiries and contract REST for mobile, reading a screen's built-in logic and reconciling it with the customer's instance, selector and cascade rules, on-demand and delta reads, custom endpoint creation, REST and OData functions, Acumatica config values, acuerp access tokens, .value payload wrappers, lookup sync, expand selection, local-first sync, command queue retry, file uploads, PDF attachment, and service order submission.
 ---
 
 # Jigx Acumatica
@@ -23,9 +23,11 @@ execution, REST serialization, UI and performance. Apply both for mobile writes.
    customer's admin must change, read `references/acumatica-probe.md`. The owner runs
    `scripts/probe/probe.mjs` with their own credentials; the agent drafts the manifest
    and reads the report.
-4. Before designing anything on a screen, read `references/acumatica-screen-logic.md`
-   and use `jigx-acumatica-kb`. Reconcile with the live instance when a connection
-   exists, and treat customer-added and unresolved fields as schema only.
+4. Before designing or changing a screen's form, selector, sync, write or workflow,
+   follow [screen discovery](references/acumatica-screen-logic.md) automatically.
+   Look for `acumatica_kb_status` and `describe_acumatica_screen` even if the user
+   never mentions the KB. Use the actual release. If the KB is unavailable, use
+   authorized instance evidence and flag what remains unknown.
 5. Confirm whether the task is inbound lookup sync, local-first outbound sync, direct
    submit, file upload, or retry/error handling. For any offline/batch create or
    update, read `references/acumatica-sync.md` before designing tables or actions.

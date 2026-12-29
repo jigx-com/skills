@@ -10,7 +10,9 @@ needed for the task.
 
 ## Workflow
 
-1. Identify the affected user journey, target runtime and data owner.
+1. Identify the affected user journey, target runtime and data owner. For Acumatica
+   screens, also use `jigx-acumatica` before choosing fields, lookups, sync or actions.
+   It handles release-specific screen discovery when the optional KB is available.
 2. Read `references/recipe-index.md`, then the specific reference file for that area.
 3. Persist accepted edits locally first. Preserve the app's explicit submit
    or automatic sync behavior. Resume only authorized work.

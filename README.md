@@ -70,6 +70,14 @@ npx skills add jigx-com/skills --skill jigx --skill jigx-acumatica --skill jigx-
 Project-local installs are useful when a repository needs pinned skill content checked
 into the project workspace rather than installed globally for every agent session.
 
+## Acumatica screen discovery
+
+The Acumatica skill automatically looks for a local screen knowledge base before
+designing forms, lookups, sync, writes and actions. The tools are optional and
+separately provisioned. With no matching local release, follow
+[screen discovery](skills/jigx-acumatica/references/acumatica-screen-logic.md)
+using the customer's authorized schema and endpoint evidence.
+
 ## Testing and debugging skills
 
 Install these separately for paired Android testing, investigation plans or

@@ -23,8 +23,8 @@ Use the generic `jigx` skill for UI and local state. For queued work use its
 and `runtime-verification.md` for device tests. For SQLite tuning or startup
 hydration use `datasources.md`.
 
-Use `jigx-acumatica-kb` to query the screen knowledge base. `acumatica-screen-logic.md`
-explains what its answer means and how far to trust it; it does not repeat how to call it.
+Follow [screen discovery](acumatica-screen-logic.md) before screen-specific work.
+It covers optional KB tools, release matching and fallback to instance evidence.
 
 These rules are package-agnostic. They describe the reads, lookups, writes, and actions
 a solution performs against Acumatica, whether those land in a data package or in the
