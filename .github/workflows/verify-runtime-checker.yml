@@ -13,5 +13,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - run: node --test skills/jigx-ux/scripts/ux-lint.test.mjs
+      - run: node --test skills/jigx-ux/scripts/check-icons.test.mjs
+      - run: node --test skills/jigx-ux/scripts/propose.test.mjs
       - run: node --test skills/jigx/scripts/check-runtime.test.mjs
       - run: node skills/jigx-acumatica/scripts/probe/selftest.mjs

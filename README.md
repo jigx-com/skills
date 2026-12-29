@@ -138,6 +138,26 @@ npx skills remove jigx-acumatica
 npx skills remove jigx-performance
 ```
 
+## UX design and review
+
+Install [jigx-ux](skills/jigx-ux/SKILL.md) alongside the core skill.
+
+```sh
+npx skills add jigx-com/skills --skill jigx --skill jigx-ux --agent claude-code --agent codex --global
+```
+
+Use `npx skills update jigx-ux` to update or `npx skills remove jigx-ux` to remove it.
+
+Use `jigx-ux` together with `jigx` whenever a change affects what the user sees or
+does: screens and home hubs, record workspaces, lists and tabular data, forms and
+field choice, actions and labels, messages and confirmations, offline and sync state,
+Save/Discard behaviour, colours, icons and accessibility. It includes domain
+playbooks for field service, time tracking, sales and order entry, project hubs,
+expenses and approvals, plus a UX review procedure for existing solutions.
+Run `/jigx-ux` in Claude Code for a review with proposals to approve. `skills/jigx-ux/USAGE.md` covers the
+prerequisites (Node 18+, the icon-migration skill for the icon check, Xcode and `idb`
+for the simulator walkthrough).
+
 ## Install Locations
 
 Global installs are written to the agent's global skill directory:
@@ -197,6 +217,47 @@ the pre-PR steps and a CI job, how to read the report, findings you can accept, 
 each check and timing measures, and every script.
 
 ## Verify generated solutions
+
+### UX checks
+
+For UX, run the heuristic lint over the solution source (the folder containing
+`index.jigx`):
+
+```sh
+node skills/jigx-ux/scripts/ux-lint.mjs /path/to/solution --text
+node --test skills/jigx-ux/scripts/ux-lint.test.mjs
+```
+
+Check icon names against the current Tabler outline set. The check reuses the
+[icon-migration](https://github.com/jigx-com/icon-migration) skill, which must be
+installed, and writes nothing:
+
+```sh
+node skills/jigx-ux/scripts/check-icons.mjs /path/to/solution
+node --test skills/jigx-ux/scripts/check-icons.test.mjs
+```
+
+When it reports old Streamline names, run `/icon-migration` in the solution folder
+(or ask your agent to migrate the icons), review the picks on the page it opens,
+verify the selected icons and follow the project’s publish authorization.
+
+For a UX review, draft a list of proposed changes for the solution owner to
+approve before anything is implemented:
+
+```sh
+node skills/jigx-ux/scripts/propose.mjs /path/to/solution   # writes ~/jigx-ux-reviews/<solution>/<branch>/ux-proposals.md
+```
+
+The owner ticks **Approve** under each proposal (or replies with IDs such as
+"approve P1, P3-P5"). Only approved proposals are implemented, and each one gets a
+status (done, rejected, needs decision, owner action).
+
+The UX lint flags review prompts such as destructive swipes without a confirm, screens
+without titles, discard warnings switched off, "waiting to sync" coloured as an
+error, generic error copy and hard-coded date formats. Findings are prompts for
+review, not proof of a defect.
+
+### Runtime checks
 
 The Jigx skill includes a dependency-free checker for known mobile runtime
 contracts. Run it against the generated application before publishing:
