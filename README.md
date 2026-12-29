@@ -70,6 +70,50 @@ npx skills add jigx-com/skills --skill jigx --skill jigx-acumatica --skill jigx-
 Project-local installs are useful when a repository needs pinned skill content checked
 into the project workspace rather than installed globally for every agent session.
 
+## Testing and debugging skills
+
+Install these separately for paired Android testing, investigation plans or
+Dynamic Data checks. Use the same skill names with `npx skills update` and
+`npx skills remove`.
+
+```sh
+npx skills add jigx-com/skills --skill jigx-mobile-testing --skill jigx-investigation --skill jigx-dynamic-data --agent claude-code --agent codex --global
+```
+
+- [jigx-mobile-testing](skills/jigx-mobile-testing/SKILL.md) uses adb and Jigx Debug
+  to check paired Android journeys against device logs and SQLite. Store sanitized
+  lessons with the solution when the project allows it.
+- [jigx-investigation](skills/jigx-investigation/SKILL.md) prepares a reproducible
+  investigation prompt and implementation plan.
+- [jigx-dynamic-data](skills/jigx-dynamic-data/SKILL.md) checks and compares Dynamic
+  Data through the Management API. Seeding requires a person at the terminal.
+
+Validate changed YAML and its expressions with the SDK modules. Run Dynamic Data tests
+locally with the same command as CI.
+
+```sh
+node skills/jigx-mobile-testing/scripts/jigx-validate.js path/to/changed.jigx
+python3 -m unittest discover -s skills/jigx-dynamic-data/scripts/ddcheck/tests
+```
+
+### Agents
+
+`agents/` holds two Claude Code subagents. The `skills` CLI installs skills only, so copy
+them by hand (`.claude/agents/` for one project, `~/.claude/agents/` for every project):
+
+```sh
+mkdir -p ~/.claude/agents && cp agents/*.md ~/.claude/agents/
+```
+
+- `jigx-code-reviewer` - reviews the current diff (`.jigx` YAML, JSONata, datasources,
+  actions) and returns ranked corrections; it never edits files.
+- `jigx-research` - answers "how do I do this in Jigx" from the installed skills, the
+  builder schemas, docs.jigx.com and the repo, with a citation for every claim.
+
+The agents use installed Jigx skills and their available recipe indexes.
+For unresolved questions, use `jigx-research` where available. Otherwise cite
+the installed schema, implementation or documentation directly. Label unresolved questions explicitly.
+
 ## Manage Installed Skills
 
 List installed skills:
