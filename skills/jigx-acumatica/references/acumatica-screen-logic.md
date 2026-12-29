@@ -4,19 +4,27 @@ Read a screen's built-in logic before designing tables, lookups, or a save on it
 This is what makes dropdowns show the right rows, saves carry the right fields in the
 right order, and workflow actions fire at the right moment.
 
-Use `jigx-acumatica-kb` to query the knowledge base. This reference explains what the
-answer means, how far to trust it, and what it cannot know.
+## Discover screen logic automatically
 
-## Release First, Never Guessed
-
-Screen logic differs between releases, so the knowledge base has no default release.
-
-- Derive the release from the instance build, or ask. Builds are `YY.Mxx.NNNN`; the
-  first digit of the minor part is the release number.
-- A release the knowledge base does not cover is not a reason to ask again and not a
-  reason to substitute a neighbouring release. Its cascades and combos may differ.
-  Design that screen from the live schema instead.
-- An instance that reports no usable build is the one case to ask the user.
+1. Identify the screen ID from the task or project and the release from the
+   customer's stated version or build (e.g. `25.200.0248` means `25R2`). Use an
+   authorized instance if needed. Ask for missing information. Never infer a
+   release from the latest KB or substitute a neighbouring release.
+2. Discover the optional `jigx_acumatica_kb` tools by name. If available, use the
+   companion `jigx-acumatica-kb` skill. A tool can be available without that skill.
+   Call `acumatica_kb_status` once per session and after an update. Check the
+   installed releases and missing data. An offline update check does not prevent
+   local lookups. If only the describe tool is available, query it directly.
+3. For each covered screen call `describe_acumatica_screen` with `screenId` and
+   `version` before selecting fields or designing the operation. For example,
+   `{"screenId":"PJ304000","version":"25R2"}` applies only to that release.
+   Read `howToRead`, then the write and lookup plans. Use a focused container
+   for wide screens. Record the screen and release behind material decisions.
+4. If the tool, release or screen is missing, or the call fails, say what could
+   not be checked. Use supplied schemas, endpoint contracts and authorized
+   instance discovery. Leave unsupported rules explicit and request the missing
+   evidence before relying on them. Keep unrelated work moving. A local skill
+   alone does not establish that a KB lookup ran.
 
 ## What The Knowledge Base Carries
 
@@ -64,17 +72,20 @@ workflow action as a separate step. Never send a `neverSend` field. Honour
 `requiredToSave: yes`; `unknown` means be able to supply a value. A screen-level
 override of a rule wins over the DAC's own attribute.
 
-Verified facts come first when the answer carries them. They were checked in the source
-and on a live instance of that release and carry a recipe. One example: create an
+Read verified facts first. Distinguish source evidence from explicit live evidence
+for that release. Neither establishes the behavior of a customized tenant. One example: create an
 opportunity's first quote before the opportunity has lines and put the lines on the
 quote, so everything stays synchronous; an action that answers `202` needs polling the
 Jigx runtime cannot do, which makes it a last resort.
 
 ## Reconciling With The Customer's Instance
 
-When the project has a live connection, reconcile the knowledge base with the
-customer's screen rather than trusting either alone. Live wins for structure; the
-knowledge base wins for logic on fields both know. Every field then carries provenance.
+When authorized, reconcile the plan with the customer's actual endpoint and screen.
+Use the tenant's schema for structure. Confirm runtime-only and customized logic,
+per-user selectors and discrepancies on the instance. Keep customer additions
+as schema-only until verified. A KB response cannot verify a write. Follow
+[integration verification](integration-verification.md) for the generated request
+and remote readback. When a reconciliation is available, use its provenance.
 
 | Provenance | Meaning | Treatment |
 | --- | --- | --- |
